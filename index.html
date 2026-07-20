@@ -204,164 +204,168 @@
         </aside>
 
         <div class="app-stage">
-          <!-- Ramp -->
+          <!-- Ramp: concept KRW + real GIWA settle -->
           <div class="panel active" id="panel-ramp">
             <header class="panel-head">
               <div>
-                <h3 data-i18n="ramp.title">업비트 KRW 온램프</h3>
-                <p data-i18n="ramp.sub">거래소 잔고 → TILE 입금</p>
+                <h3 data-i18n="ramp.title">업비트 → GIWA 정산</h3>
+                <p data-i18n="ramp.sub">KRW 컨셉 + 실제 GIWA Sepolia ETH 예치</p>
               </div>
-              <span class="chip chip-upbit" data-i18n="ramp.chip">업비트 연동</span>
+              <span class="chip chip-live" data-i18n="ramp.chip">온체인</span>
             </header>
             <div class="balance-row">
               <div class="balance-card">
-                <span data-i18n="ramp.avail">업비트 사용 가능</span>
-                <strong id="upbit-bal">₩ 18,500,000</strong>
+                <span data-i18n="ramp.avail">지갑 ETH (GIWA)</span>
+                <strong id="wallet-eth-bal">—</strong>
               </div>
               <div class="balance-card">
-                <span data-i18n="ramp.wallet">TILE / GIWA 지갑</span>
-                <strong id="giwa-bal">₩ 0</strong>
+                <span data-i18n="ramp.wallet">TileVault 예치</span>
+                <strong id="vault-eth-bal">—</strong>
               </div>
             </div>
+            <p class="onchain-note" data-i18n="ramp.note">업비트 KRW 연동은 컨셉입니다. 정산 버튼은 TileVault에 실제 테스트넷 ETH를 예치하는 트랜잭션을 보냅니다.</p>
             <label class="field">
-              <span data-i18n="ramp.amount">금액 (KRW)</span>
+              <span data-i18n="ramp.amount">정산 금액 (ETH)</span>
               <div class="field-row">
-                <input type="number" id="ramp-amount" value="5000000" min="10000" step="10000" />
+                <input type="text" id="ramp-amount" value="0.001" inputmode="decimal" />
                 <button type="button" class="btn btn-ghost btn-sm" id="ramp-max">MAX</button>
               </div>
             </label>
             <div class="preset-row">
-              <button type="button" class="preset" data-amt="1000000">₩1M</button>
-              <button type="button" class="preset" data-amt="5000000">₩5M</button>
-              <button type="button" class="preset" data-amt="10000000">₩10M</button>
+              <button type="button" class="preset" data-eth="0.0005">0.0005</button>
+              <button type="button" class="preset" data-eth="0.001">0.001</button>
+              <button type="button" class="preset" data-eth="0.005">0.005</button>
             </div>
             <div class="route-box">
-              <div class="route-line"><span data-i18n="ramp.path">경로</span><strong data-i18n="ramp.pathVal">업비트 KRW → 스테이블 → GIWA</strong></div>
-              <div class="route-line"><span data-i18n="ramp.time">예상 시간</span><strong data-i18n="ramp.timeVal">GIWA ~12초</strong></div>
-              <div class="route-line"><span data-i18n="ramp.fee">수수료</span><strong data-i18n="ramp.feeVal">네트워크 ≈₩1 + 램프 0.05%</strong></div>
+              <div class="route-line"><span data-i18n="ramp.path">경로</span><strong data-i18n="ramp.pathVal">Wallet → TileVault.deposit(0)</strong></div>
+              <div class="route-line"><span data-i18n="ramp.network">네트워크</span><strong>GIWA Sepolia · 91342</strong></div>
+              <div class="route-line"><span data-i18n="ramp.vault">볼트</span><strong id="vault-addr-label">—</strong></div>
             </div>
-            <button type="button" class="btn btn-primary btn-block" id="btn-ramp" data-i18n="ramp.cta">입금 & 브릿지</button>
-            <p class="panel-foot" id="ramp-status" data-i18n="ramp.ready">준비됨. 확인하면 시뮬레이션 입금이 실행됩니다.</p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-ghost" id="btn-deploy-vault" data-i18n="ramp.deploy">볼트 배포</button>
+              <button type="button" class="btn btn-primary" id="btn-ramp" data-i18n="ramp.cta">온체인 정산</button>
+            </div>
+            <p class="panel-foot" id="ramp-status" data-i18n="ramp.ready">지갑 연결 후 GIWA에서 실제 트랜잭션을 보냅니다.</p>
           </div>
 
-          <!-- Bridge -->
+          <!-- Bridge: real ETH transfer -->
           <div class="panel" id="panel-bridge">
             <header class="panel-head">
               <div>
-                <h3 data-i18n="bridge.title">원클릭 브릿지</h3>
-                <p data-i18n="bridge.sub">업비트 잔고 ↔ GIWA 지갑</p>
+                <h3 data-i18n="bridge.title">ETH 전송 (브릿지 데모)</h3>
+                <p data-i18n="bridge.sub">GIWA Sepolia 네이티브 ETH 전송</p>
               </div>
-              <span class="chip" data-i18n="bridge.chip">네이티브</span>
+              <span class="chip chip-live" data-i18n="bridge.chip">실제 전송</span>
             </header>
-            <div class="bridge-swap">
-              <div class="bridge-side">
-                <label data-i18n="bridge.from">보내는 곳</label>
-                <select id="bridge-from">
-                  <option value="upbit" data-i18n="bridge.upbit">업비트 잔고</option>
-                  <option value="giwa" data-i18n="bridge.giwa">GIWA 지갑</option>
-                </select>
-                <input type="number" id="bridge-amt" value="2000000" />
+            <label class="field">
+              <span data-i18n="bridge.to">받는 주소</span>
+              <input type="text" id="bridge-to" placeholder="0x…" spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span data-i18n="bridge.amount">금액 (ETH)</span>
+              <div class="field-row">
+                <input type="text" id="bridge-amt" value="0.0005" inputmode="decimal" />
+                <button type="button" class="btn btn-ghost btn-sm" id="bridge-self" data-i18n="bridge.self">내 주소</button>
               </div>
-              <button type="button" class="bridge-flip" id="bridge-flip" aria-label="Flip">⇅</button>
-              <div class="bridge-side">
-                <label data-i18n="bridge.to">받는 곳</label>
-                <div class="bridge-to" id="bridge-to-label" data-i18n="bridge.giwa">GIWA 지갑</div>
-                <div class="bridge-preview" id="bridge-preview">₩ 2,000,000</div>
-              </div>
-            </div>
+            </label>
             <ul class="bridge-perks">
-              <li data-i18n="bridge.p1">서드파티 브릿지 홉 없음</li>
-              <li data-i18n="bridge.p2">GIWA 가스 추상화 (~₩1)</li>
-              <li data-i18n="bridge.p3">업비트 ↔ GIWA 동일 신원</li>
+              <li data-i18n="bridge.p1">MetaMask에서 서명하는 실제 eth_sendTransaction</li>
+              <li data-i18n="bridge.p2">GIWA Sepolia 익스플로러에서 확인</li>
+              <li data-i18n="bridge.p3">테스트넷 ETH만 사용 — 파우셋 링크 참고</li>
             </ul>
-            <button type="button" class="btn btn-primary btn-block" id="btn-bridge" data-i18n="bridge.cta">지금 브릿지</button>
-            <p class="panel-foot" id="bridge-status" data-i18n="bridge.idle">대기 중 — 전송 준비 완료.</p>
+            <button type="button" class="btn btn-primary btn-block" id="btn-bridge" data-i18n="bridge.cta">전송 실행</button>
+            <p class="panel-foot" id="bridge-status" data-i18n="bridge.idle">받는 주소와 금액을 입력하세요.</p>
           </div>
 
-          <!-- Earn -->
+          <!-- Earn: real vault deposit -->
           <div class="panel" id="panel-earn">
             <header class="panel-head">
               <div>
-                <h3 data-i18n="earn.title">수익 애그리게이터</h3>
-                <p data-i18n="earn.sub">GIWA 전략으로 자동 라우팅</p>
+                <h3 data-i18n="earn.title">수익 볼트 (온체인)</h3>
+                <p data-i18n="earn.sub">TileVault에 전략 ID와 함께 ETH 예치</p>
               </div>
-              <span class="chip chip-live" data-i18n="earn.chip">실시간 APY</span>
+              <span class="chip chip-live" data-i18n="earn.chip">Live tx</span>
             </header>
             <div class="vault-list" id="vault-list"></div>
-            <button type="button" class="btn btn-primary btn-block" id="btn-deposit-vault" disabled data-i18n="earn.select">볼트 선택</button>
-            <p class="panel-foot" id="earn-status" data-i18n="earn.hint">볼트를 선택하면 GIWA 잔고에서 예치를 시뮬레이션합니다.</p>
+            <label class="field">
+              <span data-i18n="earn.amount">예치 금액 (ETH)</span>
+              <input type="text" id="earn-amount" value="0.001" inputmode="decimal" />
+            </label>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-deposit-vault" disabled data-i18n="earn.select">전략 선택</button>
+              <button type="button" class="btn btn-ghost" id="btn-withdraw-vault" data-i18n="earn.withdraw">전액 출금</button>
+            </div>
+            <p class="panel-foot" id="earn-status" data-i18n="earn.hint">전략을 고르고 예치하면 deposit(strategyId) 트랜잭션이 전송됩니다.</p>
           </div>
 
-          <!-- Lend -->
+          <!-- Lend: strategy 5 deposit -->
           <div class="panel" id="panel-lend">
             <header class="panel-head">
               <div>
-                <h3 data-i18n="lend.title">렌딩 마켓</h3>
-                <p data-i18n="lend.sub">스테이블 공급. GIWA 자산 담보 대출.</p>
+                <h3 data-i18n="lend.title">렌딩 공급 (온체인)</h3>
+                <p data-i18n="lend.sub">동일 TileVault · strategyId = 5 (lend)</p>
               </div>
             </header>
             <div class="markets">
               <div class="market">
-                <div class="market-top"><strong>KRW-S</strong><span>4.8% APY</span></div>
-                <div class="bar"><i style="--w:68%"></i></div>
-                <div class="market-meta"><span data-i18n="lend.util">이용률</span> 68%<span>₩12.4B</span></div>
-              </div>
-              <div class="market">
-                <div class="market-top"><strong>USDT</strong><span>6.1% APY</span></div>
-                <div class="bar"><i style="--w:74%"></i></div>
-                <div class="market-meta"><span data-i18n="lend.util">이용률</span> 74%<span>₩8.1B</span></div>
-              </div>
-              <div class="market">
-                <div class="market-top"><strong>ETH</strong><span>3.2% APY</span></div>
-                <div class="bar"><i style="--w:41%"></i></div>
-                <div class="market-meta"><span data-i18n="lend.collat">담보 준비</span><span>—</span></div>
+                <div class="market-top"><strong>ETH Lend</strong><span>on-chain</span></div>
+                <div class="bar"><i style="--w:55%"></i></div>
+                <div class="market-meta"><span data-i18n="lend.tag">전략 태그</span><span>strategyId 5</span></div>
               </div>
             </div>
+            <label class="field">
+              <span data-i18n="lend.amount">공급 금액 (ETH)</span>
+              <input type="text" id="lend-amount" value="0.001" inputmode="decimal" />
+            </label>
             <div class="lend-actions">
-              <button type="button" class="btn btn-primary" id="btn-supply" data-i18n="lend.supply">공급</button>
-              <button type="button" class="btn btn-ghost" id="btn-borrow" data-i18n="lend.borrow">대출</button>
+              <button type="button" class="btn btn-primary" id="btn-supply" data-i18n="lend.supply">온체인 공급</button>
+              <button type="button" class="btn btn-ghost" id="btn-borrow" data-i18n="lend.withdraw">출금</button>
             </div>
-            <p class="panel-foot" id="lend-status" data-i18n="lend.status">마켓은 GIWA 블록(~1초)마다 갱신됩니다.</p>
+            <p class="panel-foot" id="lend-status" data-i18n="lend.status">실제 deposit(5) / withdrawAll 트랜잭션.</p>
           </div>
 
-          <!-- Structure -->
+          <!-- Structure: strategy deposits -->
           <div class="panel" id="panel-structure">
             <header class="panel-head">
               <div>
-                <h3 data-i18n="structure.title">구조화 상품</h3>
-                <p data-i18n="structure.sub">“업비트 같지만 온체인” — 명확한 리스크, 고정 결과</p>
+                <h3 data-i18n="structure.title">구조화 예치</h3>
+                <p data-i18n="structure.sub">전략 태그와 함께 온체인 ETH 예치</p>
               </div>
             </header>
             <div class="product-cards">
-              <article class="product-card">
-                <h4 data-i18n="structure.dual">KRW 듀얼 언</h4>
-                <p data-i18n="structure.dualD">KRW 스테이블 구간 수익. 목표 APY 9–14%.</p>
-                <span class="risk low" data-i18n="structure.riskLow">낮음–중간 위험</span>
+              <article class="product-card selectable" data-strategy="1">
+                <h4 data-i18n="structure.dual">코어 스택</h4>
+                <p data-i18n="structure.dualD">strategyId 1 · 보수적 예치 태그</p>
+                <span class="risk low" data-i18n="structure.riskLow">Core</span>
               </article>
-              <article class="product-card">
-                <h4 data-i18n="structure.eth">ETH 래더</h4>
-                <p data-i18n="structure.ethD">ETH 연동 주간 스텝업. 원금 보호 트랜치 옵션.</p>
-                <span class="risk med" data-i18n="structure.riskMed">중간 위험</span>
+              <article class="product-card selectable" data-strategy="3">
+                <h4 data-i18n="structure.eth">엣지 ETH</h4>
+                <p data-i18n="structure.ethD">strategyId 3 · 고위험 태그</p>
+                <span class="risk med" data-i18n="structure.riskMed">Edge</span>
               </article>
-              <article class="product-card">
-                <h4 data-i18n="structure.boost">업비트 포인트 부스트</h4>
-                <p data-i18n="structure.boostD">TILE 볼트 보유 시 거래소 연동 로열티 부스트(컨셉).</p>
-                <span class="risk low" data-i18n="structure.riskUtil">유틸리티</span>
+              <article class="product-card selectable" data-strategy="4">
+                <h4 data-i18n="structure.boost">GIWA 부스트</h4>
+                <p data-i18n="structure.boostD">strategyId 4 · 부스트 태그</p>
+                <span class="risk low" data-i18n="structure.riskUtil">Boost</span>
               </article>
             </div>
-            <button type="button" class="btn btn-primary btn-block" id="btn-structure" data-i18n="structure.cta">구조 살펴보기</button>
-            <p class="panel-foot" id="structure-status" data-i18n="structure.status">구조화 상품은 GIWA에서 투명한 온체인 조건으로 정산됩니다.</p>
+            <label class="field">
+              <span data-i18n="structure.amount">금액 (ETH)</span>
+              <input type="text" id="structure-amount" value="0.001" inputmode="decimal" />
+            </label>
+            <button type="button" class="btn btn-primary btn-block" id="btn-structure" data-i18n="structure.cta">선택 전략으로 예치</button>
+            <p class="panel-foot" id="structure-status" data-i18n="structure.status">카드를 선택한 뒤 예치하세요.</p>
           </div>
         </div>
 
         <aside class="app-summary">
-          <h4 data-i18n="app.snapTitle">포트폴리오</h4>
-          <div class="snap-row"><span data-i18n="app.snapUpbit">업비트 (연동)</span><strong id="sum-upbit">₩18.5M</strong></div>
-          <div class="snap-row"><span data-i18n="app.snapGiwa">GIWA 지갑</span><strong id="sum-giwa">₩0</strong></div>
-          <div class="snap-row"><span data-i18n="app.snapVaults">볼트 예치</span><strong id="sum-vaults">₩0</strong></div>
-          <div class="snap-row highlight"><span data-i18n="app.snapYield">예상 일 수익</span><strong id="sum-yield">₩0</strong></div>
+          <h4 data-i18n="app.snapTitle">온체인 포트폴리오</h4>
+          <div class="snap-row"><span data-i18n="app.snapWallet">지갑 ETH</span><strong id="sum-wallet">—</strong></div>
+          <div class="snap-row"><span data-i18n="app.snapVaults">볼트 ETH</span><strong id="sum-vaults">—</strong></div>
+          <div class="snap-row"><span data-i18n="app.snapVaultAddr">볼트 주소</span><strong id="sum-vault-addr" class="mono-sm">—</strong></div>
+          <div class="snap-row highlight"><span data-i18n="app.snapNetwork">네트워크</span><strong id="sum-network">GIWA 91342</strong></div>
           <div class="activity" id="activity">
-            <p class="activity-empty" data-i18n="app.activityEmpty">활동 내역이 여기에 표시됩니다…</p>
+            <p class="activity-empty" data-i18n="app.activityEmpty">온체인 활동이 여기에…</p>
           </div>
         </aside>
       </div>
@@ -472,13 +476,14 @@
       <a href="https://faucet.giwa.io/" target="_blank" rel="noopener">Faucet</a>
       <a href="https://giwa.io/home" target="_blank" rel="noopener">giwa.io</a>
     </div>
-    <p class="footer-note" data-i18n="footer.note">컨셉 데모입니다. 두나무·업비트·옵티미즘 재단과 무관합니다. 실제 자금·공식 API 없음. 지갑 연결은 GIWA 세폴리아 테스트넷 스텁입니다.</p>
+    <p class="footer-note" data-i18n="footer.note">테스트넷 전용. 두나무·업비트·옵티미즘 재단과 무관합니다. 온체인 액션은 지갑이 서명하는 실제 GIWA Sepolia 트랜잭션입니다.</p>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="i18n.js"></script>
   <script src="wallet.js"></script>
+  <script src="chain.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

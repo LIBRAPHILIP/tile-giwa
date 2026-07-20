@@ -1,7 +1,6 @@
 /**
- * GIWA Sepolia wallet connect stub
+ * GIWA Sepolia wallet — EIP-1193 (MetaMask / compatible)
  * Chain ID 91342 · RPC https://sepolia-rpc.giwa.io
- * Uses EIP-1193 (window.ethereum) — MetaMask / compatible wallets.
  */
 window.GIWA_CHAIN = {
   chainId: 91342,
@@ -19,7 +18,7 @@ window.TileWallet = (function () {
   const CHAIN = window.GIWA_CHAIN;
   let account = null;
   let chainId = null;
-  let listeners = new Set();
+  const listeners = new Set();
 
   function emit() {
     const snap = getState();
@@ -35,14 +34,12 @@ window.TileWallet = (function () {
   }
 
   function getState() {
-    const provider = getProvider();
     return {
-      hasProvider: !!provider,
+      hasProvider: !!getProvider(),
       account,
       chainId,
       shortAddress: account ? shortAddr(account) : null,
       isGiwa: chainId === CHAIN.chainId,
-      ethBalance: null, // filled async via refreshBalance consumers
       chain: CHAIN,
     };
   }
@@ -91,10 +88,21 @@ window.TileWallet = (function () {
         method: "eth_getBalance",
         params: [addr, "latest"],
       });
-      const wei = BigInt(hex);
-      // format to ETH with 4 decimals
-      const eth = Number(wei) / 1e18;
-      return eth;
+      return Number(BigInt(hex)) / 1e18;
+    } catch {
+      return null;
+    }
+  }
+
+  async function getBalanceWei(addr) {
+    const provider = getProvider();
+    if (!provider || !addr) return null;
+    try {
+      const hex = await provider.request({
+        method: "eth_getBalance",
+        params: [addr, "latest"],
+      });
+      return BigInt(hex);
     } catch {
       return null;
     }
@@ -102,10 +110,7 @@ window.TileWallet = (function () {
 
   async function connect() {
     const provider = getProvider();
-    if (!provider) {
-      const err = new Error("NO_PROVIDER");
-      throw err;
-    }
+    if (!provider) throw new Error("NO_PROVIDER");
     await ensureListeners(provider);
     const accounts = await provider.request({ method: "eth_requestAccounts" });
     account = accounts?.[0] || null;
@@ -126,8 +131,11 @@ window.TileWallet = (function () {
         params: [{ chainId: CHAIN.chainIdHex }],
       });
     } catch (e) {
-      // 4902 = chain not added
-      if (e?.code === 4902 || e?.code === -32603 || /Unrecognized chain/i.test(e?.message || "")) {
+      if (
+        e?.code === 4902 ||
+        e?.code === -32603 ||
+        /Unrecognized chain/i.test(e?.message || "")
+      ) {
         await provider.request({
           method: "wallet_addEthereumChain",
           params: [
@@ -141,25 +149,20 @@ window.TileWallet = (function () {
           ],
         });
       } else if (e?.code === 4001) {
-        throw e; // user rejected
+        throw e;
       } else {
-        // try add anyway
-        try {
-          await provider.request({
-            method: "wallet_addEthereumChain",
-            params: [
-              {
-                chainId: CHAIN.chainIdHex,
-                chainName: CHAIN.chainName,
-                nativeCurrency: CHAIN.nativeCurrency,
-                rpcUrls: CHAIN.rpcUrls,
-                blockExplorerUrls: CHAIN.blockExplorerUrls,
-              },
-            ],
-          });
-        } catch (e2) {
-          throw e2;
-        }
+        await provider.request({
+          method: "wallet_addEthereumChain",
+          params: [
+            {
+              chainId: CHAIN.chainIdHex,
+              chainName: CHAIN.chainName,
+              nativeCurrency: CHAIN.nativeCurrency,
+              rpcUrls: CHAIN.rpcUrls,
+              blockExplorerUrls: CHAIN.blockExplorerUrls,
+            },
+          ],
+        });
       }
     }
     await refreshChainId(provider);
@@ -167,7 +170,6 @@ window.TileWallet = (function () {
   }
 
   function disconnect() {
-    // EIP-1193 has no standard disconnect; clear local session only
     account = null;
     emit();
   }
@@ -197,6 +199,7 @@ window.TileWallet = (function () {
     disconnect,
     switchOrAddGiwa,
     getBalance,
+    getBalanceWei,
     getState,
     silentRestore,
     subscribe,

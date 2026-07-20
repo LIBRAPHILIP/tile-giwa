@@ -1,0 +1,25 @@
+{
+  "name": "giwa-tile",
+  "version": "1.0.0",
+  "description": "Korean-first concept product for an **Upbit-native on/off-ramp + DeFi hub** on **GIWA Chain**.",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LIBRAPHILIP/tile-giwa.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/LIBRAPHILIP/tile-giwa/issues"
+  },
+  "homepage": "https://github.com/LIBRAPHILIP/tile-giwa#readme",
+  "dependencies": {
+    "js-sha3": "^0.12.0",
+    "solc": "^0.8.24"
+  }
+}

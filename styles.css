@@ -853,6 +853,60 @@ body {
 
 .panel-foot.ok { color: var(--mint-2); }
 .panel-foot.busy { color: var(--gold); }
+.panel-foot.err { color: var(--orange-2); }
+
+.btn-row {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.btn-row .btn-primary { flex: 1; }
+
+.onchain-note {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+  background: rgba(0, 212, 170, 0.08);
+  border: 1px solid rgba(0, 212, 170, 0.2);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+  line-height: 1.45;
+}
+
+.tx-link {
+  color: var(--mint-2);
+  text-decoration: none;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  border-bottom: 1px dashed rgba(0, 212, 170, 0.4);
+}
+
+.tx-link:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.mono-sm {
+  font-family: var(--mono);
+  font-size: 0.75rem !important;
+  font-weight: 500;
+}
+
+.product-card.selectable {
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+
+.product-card.selectable:hover {
+  border-color: var(--line-2);
+  transform: translateY(-2px);
+}
+
+.product-card.selectable.selected {
+  border-color: rgba(0, 212, 170, 0.55);
+  background: rgba(0, 212, 170, 0.1);
+}
 
 /* Bridge */
 .bridge-swap {

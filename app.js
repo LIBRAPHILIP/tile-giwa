@@ -1,26 +1,27 @@
 /**
- * TILE 타일 — Korean-first i18n + GIWA wallet + interactive demo
+ * TILE 타일 — Korean-first UI + real GIWA Sepolia transactions
  */
 (function () {
   "use strict";
 
   const I18N = window.TILE_I18N;
   const Wallet = window.TileWallet;
+  const Chain = window.TileChain;
 
   const state = {
     locale: localStorage.getItem("tile-locale") || I18N.defaultLocale || "ko",
-    upbitKrw: 18_500_000,
-    giwaKrw: 0,
-    vaultsDeposited: 0,
     selectedVault: null,
-    bridgeFromUpbit: true,
+    selectedStructure: null,
+    walletEthWei: 0n,
+    vaultEthWei: 0n,
+    vaultAddress: "",
   };
 
   const vaultDefs = [
-    { id: "core", apy: 5.2, tvl: "₩18.2B", riskKey: "riskCore" },
-    { id: "growth", apy: 8.4, tvl: "₩9.6B", riskKey: "riskGrowth" },
-    { id: "edge", apy: 12.1, tvl: "₩4.1B", riskKey: "riskEdge" },
-    { id: "boost", apy: 7.6, tvl: "₩6.8B", riskKey: "riskGrowth" },
+    { id: "core", strategyId: 1, apy: 5.2, riskKey: "riskCore" },
+    { id: "growth", strategyId: 2, apy: 8.4, riskKey: "riskGrowth" },
+    { id: "edge", strategyId: 3, apy: 12.1, riskKey: "riskEdge" },
+    { id: "boost", strategyId: 4, apy: 7.6, riskKey: "riskGrowth" },
   ];
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -29,9 +30,7 @@
   function t(path) {
     const parts = path.split(".");
     let node = I18N[state.locale];
-    for (const p of parts) {
-      node = node?.[p];
-    }
+    for (const p of parts) node = node?.[p];
     if (node == null) {
       node = I18N.en;
       for (const p of parts) node = node?.[p];
@@ -39,26 +38,15 @@
     return node ?? path;
   }
 
-  function fmt(n) {
-    const locale = state.locale === "ko" ? "ko-KR" : "en-US";
-    return "₩" + Math.round(n).toLocaleString(locale);
-  }
-
-  function fmtShort(n) {
-    if (n >= 1_000_000) return "₩" + (n / 1_000_000).toFixed(1) + "M";
-    if (n >= 1_000) return "₩" + (n / 1_000).toFixed(0) + "K";
-    return fmt(n);
-  }
-
   function toast(msg) {
     const el = $("#toast");
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove("show"), 2800);
+    toast._t = setTimeout(() => el.classList.remove("show"), 3200);
   }
 
-  function logActivity(text) {
+  function logActivity(html) {
     const box = $("#activity");
     const empty = box.querySelector(".activity-empty");
     if (empty) empty.remove();
@@ -69,8 +57,119 @@
       minute: "2-digit",
       second: "2-digit",
     });
-    item.innerHTML = `<time>${time}</time>${text}`;
+    item.innerHTML = `<time>${time}</time>${html}`;
     box.prepend(item);
+  }
+
+  function logTx(label, hash) {
+    const url = Chain.explorerTx(hash);
+    logActivity(
+      `${label} <a class="tx-link" href="${url}" target="_blank" rel="noopener">${hash.slice(0, 10)}…</a>`
+    );
+  }
+
+  function setStatus(id, text, cls) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("ok", "busy", "err");
+    if (cls) el.classList.add(cls);
+  }
+
+  function setStatusHtml(id, html, cls) {
+    const el = $(id);
+    if (!el) return;
+    el.innerHTML = html;
+    el.classList.remove("ok", "busy", "err");
+    if (cls) el.classList.add(cls);
+  }
+
+  function errMsg(e) {
+    if (!e) return t("err.unknown");
+    if (e.code === 4001) return t("err.rejected");
+    const m = e.message || String(e);
+    if (m === "NO_PROVIDER") return t("err.noWallet");
+    if (m === "NO_ACCOUNT") return t("err.noAccount");
+    if (m === "WRONG_NETWORK") return t("err.wrongNet");
+    if (m === "INSUFFICIENT_ETH") return t("err.insufficient");
+    if (m === "BAD_AMOUNT") return t("err.badAmount");
+    if (m === "BAD_ADDRESS") return t("err.badAddress");
+    if (m === "NO_VAULT") return t("err.noVault");
+    if (m === "TX_REVERTED") return t("err.reverted");
+    if (m === "TX_TIMEOUT") return t("err.timeout");
+    return m.slice(0, 120);
+  }
+
+  async function requireAccount() {
+    let snap = Wallet.getState();
+    if (!snap.account) {
+      snap = await Wallet.connect();
+    }
+    if (!snap.account) throw new Error("NO_ACCOUNT");
+    if (!snap.isGiwa) {
+      await Wallet.switchOrAddGiwa();
+      snap = Wallet.getState();
+      if (!snap.isGiwa) throw new Error("WRONG_NETWORK");
+    }
+    return snap.account;
+  }
+
+  async function refreshBalances() {
+    const snap = Wallet.getState();
+    const account = snap.account;
+    if (!account || !snap.isGiwa) {
+      state.walletEthWei = 0n;
+      state.vaultEthWei = 0n;
+      state.vaultAddress = account ? Chain.getVaultAddress(account) : "";
+      paintBalances();
+      return;
+    }
+    try {
+      state.walletEthWei = (await Chain.getBalanceWei(account)) || 0n;
+    } catch {
+      state.walletEthWei = 0n;
+    }
+    state.vaultAddress = Chain.getVaultAddress(account);
+    if (state.vaultAddress) {
+      try {
+        state.vaultEthWei = await Chain.vaultBalanceOf(state.vaultAddress, account);
+      } catch {
+        state.vaultEthWei = 0n;
+      }
+    } else {
+      state.vaultEthWei = 0n;
+    }
+    paintBalances();
+  }
+
+  function paintBalances() {
+    const w = Chain.formatEth(state.walletEthWei) + " ETH";
+    const v = Chain.formatEth(state.vaultEthWei) + " ETH";
+    const set = (id, val) => {
+      const el = $(id);
+      if (el) el.textContent = val;
+    };
+    set("wallet-eth-bal", Wallet.getState().account ? w : "—");
+    set("vault-eth-bal", state.vaultAddress ? v : "—");
+    set("sum-wallet", Wallet.getState().account ? w : "—");
+    set("sum-vaults", state.vaultAddress ? v : "—");
+    set(
+      "vault-addr-label",
+      state.vaultAddress ? Wallet.shortAddr(state.vaultAddress) : t("ramp.noVault")
+    );
+    const sumAddr = $("#sum-vault-addr");
+    if (sumAddr) {
+      if (state.vaultAddress) {
+        sumAddr.innerHTML = `<a class="tx-link" href="${Chain.explorerAddress(state.vaultAddress)}" target="_blank" rel="noopener">${Wallet.shortAddr(state.vaultAddress)}</a>`;
+      } else {
+        sumAddr.textContent = "—";
+      }
+    }
+    const net = $("#sum-network");
+    if (net) {
+      const s = Wallet.getState();
+      net.textContent = s.isGiwa ? "GIWA Sepolia ✓" : s.account ? t("err.wrongNet") : "—";
+    }
   }
 
   function applyI18n() {
@@ -81,32 +180,21 @@
 
     $$("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
+      // skip dynamic status lines if busy/ok
+      if (el.classList.contains("panel-foot") && (el.classList.contains("busy") || el.classList.contains("ok"))) {
+        return;
+      }
       const val = t(key);
       if (typeof val === "string") el.textContent = val;
     });
-
-    // Bridge select options
-    const sel = $("#bridge-from");
-    if (sel) {
-      const opts = sel.querySelectorAll("option");
-      if (opts[0]) opts[0].textContent = t("bridge.upbit");
-      if (opts[1]) opts[1].textContent = t("bridge.giwa");
-    }
 
     $$(".lang-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.locale === state.locale);
     });
 
     renderVaults();
-    updateSummary();
-    syncBridgeUI();
+    paintBalances();
     updateWalletUI(Wallet.getState());
-
-    // Restore dynamic statuses that are locale-bound defaults if idle
-    const rampStatus = $("#ramp-status");
-    if (rampStatus && !rampStatus.classList.contains("ok") && !rampStatus.classList.contains("busy")) {
-      rampStatus.textContent = t("ramp.ready");
-    }
   }
 
   function setLocale(locale) {
@@ -117,147 +205,58 @@
     toast(t("toast.lang"));
   }
 
-  function updateSummary() {
-    $("#upbit-bal").textContent = fmt(state.upbitKrw);
-    $("#giwa-bal").textContent = fmt(state.giwaKrw);
-    $("#sum-upbit").textContent = fmtShort(state.upbitKrw);
-    $("#sum-giwa").textContent = fmtShort(state.giwaKrw);
-    $("#sum-vaults").textContent = fmtShort(state.vaultsDeposited);
-    const daily =
-      state.vaultsDeposited > 0
-        ? (state.vaultsDeposited * ((state.selectedVault?.apy || 8) / 100)) / 365
-        : 0;
-    $("#sum-yield").textContent = daily > 0 ? "+" + fmt(daily) : "₩0";
-  }
-
-  function setStatus(id, text, cls) {
-    const el = $(id);
-    if (!el) return;
-    el.textContent = text;
-    el.classList.remove("ok", "busy");
-    if (cls) el.classList.add(cls);
-  }
-
-  function wait(ms) {
-    return new Promise((r) => setTimeout(r, ms));
-  }
-
-  /* ── Canvas ambient tiles ── */
-  function initCanvas() {
-    const canvas = $("#tile-canvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    let w, h, tiles = [], raf;
-
-    function resize() {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
-    }
-
-    function spawn() {
-      tiles = Array.from({ length: 18 }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        s: 18 + Math.random() * 40,
-        r: (Math.random() - 0.5) * 0.4,
-        a: 0.03 + Math.random() * 0.06,
-        vx: (Math.random() - 0.5) * 0.15,
-        vy: (Math.random() - 0.5) * 0.1,
-        hue: Math.random() > 0.5 ? 18 : 160,
-      }));
-    }
-
-    function frame() {
-      ctx.clearRect(0, 0, w, h);
-      for (const t of tiles) {
-        t.x += t.vx;
-        t.y += t.vy;
-        t.r += 0.001;
-        if (t.x < -50) t.x = w + 50;
-        if (t.x > w + 50) t.x = -50;
-        if (t.y < -50) t.y = h + 50;
-        if (t.y > h + 50) t.y = -50;
-        ctx.save();
-        ctx.translate(t.x, t.y);
-        ctx.rotate(t.r);
-        ctx.fillStyle = `hsla(${t.hue}, 80%, 55%, ${t.a})`;
-        ctx.strokeStyle = `hsla(${t.hue}, 80%, 60%, ${t.a * 1.5})`;
-        ctx.lineWidth = 1;
-        roundRect(ctx, -t.s / 2, -t.s / 2, t.s, t.s, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-      raf = requestAnimationFrame(frame);
-    }
-
-    function roundRect(c, x, y, rw, rh, rad) {
-      c.beginPath();
-      c.moveTo(x + rad, y);
-      c.arcTo(x + rw, y, x + rw, y + rh, rad);
-      c.arcTo(x + rw, y + rh, x, y + rh, rad);
-      c.arcTo(x, y + rh, x, y, rad);
-      c.arcTo(x, y, x + rw, y, rad);
-      c.closePath();
-    }
-
-    resize();
-    spawn();
-    frame();
-    window.addEventListener("resize", () => {
-      resize();
-      spawn();
-    });
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      cancelAnimationFrame(raf);
-      ctx.clearRect(0, 0, w, h);
-    }
-  }
-
   /* ── Wallet UI ── */
   async function updateWalletUI(snap) {
     const btn = $("#btn-wallet");
     const label = $("#wallet-label");
-    const dot = $("#wallet-dot");
     const chip = $("#net-chip");
     const idle = $("#wc-idle");
     const connected = $("#wc-connected");
     const wrong = $("#wc-wrong");
 
-    btn.classList.remove("connected", "wrong");
+    btn?.classList.remove("connected", "wrong");
 
     if (!snap.account) {
-      label.textContent = t("nav.connect");
+      if (label) label.textContent = t("nav.connect");
       idle?.classList.remove("hidden");
       connected?.classList.add("hidden");
-      chip.textContent = "91342";
-      chip.classList.remove("wrong");
+      if (chip) {
+        chip.textContent = "91342";
+        chip.classList.remove("wrong");
+      }
+      await refreshBalances();
       return;
     }
 
-    label.textContent = snap.shortAddress;
-    btn.classList.add("connected");
+    if (label) label.textContent = snap.shortAddress;
+    btn?.classList.add("connected");
     idle?.classList.add("hidden");
     connected?.classList.remove("hidden");
-    $("#wc-addr").textContent = snap.shortAddress;
+    const addrEl = $("#wc-addr");
+    if (addrEl) addrEl.textContent = snap.shortAddress;
 
     if (!snap.isGiwa) {
-      btn.classList.add("wrong");
+      btn?.classList.add("wrong");
       wrong?.classList.remove("hidden");
-      chip.textContent = String(snap.chainId || "?");
-      chip.classList.add("wrong");
-      $("#wc-eth").textContent = "—";
+      if (chip) {
+        chip.textContent = String(snap.chainId || "?");
+        chip.classList.add("wrong");
+      }
+      const ethEl = $("#wc-eth");
+      if (ethEl) ethEl.textContent = "—";
     } else {
       wrong?.classList.add("hidden");
-      chip.textContent = "91342";
-      chip.classList.remove("wrong");
+      if (chip) {
+        chip.textContent = "91342";
+        chip.classList.remove("wrong");
+      }
       const bal = await Wallet.getBalance(snap.account);
-      $("#wc-eth").textContent =
-        bal == null ? "—" : bal.toFixed(4) + " ETH";
-      // explorer link
+      const ethEl = $("#wc-eth");
+      if (ethEl) ethEl.textContent = bal == null ? "—" : bal.toFixed(6) + " ETH";
       const exp = $("#link-explorer");
-      if (exp) exp.href = `${Wallet.CHAIN.blockExplorerUrls[0]}/address/${snap.account}`;
+      if (exp) exp.href = Chain.explorerAddress(snap.account);
     }
+    await refreshBalances();
   }
 
   async function handleConnect() {
@@ -266,27 +265,261 @@
       if (label) label.textContent = t("app.walletConnecting");
       const snap = await Wallet.connect();
       await updateWalletUI(snap);
-      if (snap.account) {
-        toast(t("toast.walletOk"));
-        logActivity(
-          t("activity.wallet").replace("{addr}", snap.shortAddress)
-        );
-      }
+      if (snap.account) toast(t("toast.walletOk"));
     } catch (e) {
-      if (e?.message === "NO_PROVIDER" || e?.code === "NO_PROVIDER") {
+      if (e?.message === "NO_PROVIDER") {
         toast(t("toast.noWallet"));
         window.open("https://metamask.io/download/", "_blank");
-      } else if (e?.code === 4001) {
-        updateWalletUI(Wallet.getState());
-      } else {
-        console.warn(e);
-        toast(t("toast.noWallet"));
-        updateWalletUI(Wallet.getState());
+      } else if (e?.code !== 4001) {
+        toast(errMsg(e));
       }
+      await updateWalletUI(Wallet.getState());
     }
   }
 
-  /* ── Nav ── */
+  /* ── Vault list ── */
+  function renderVaults() {
+    const list = $("#vault-list");
+    if (!list) return;
+    list.innerHTML = "";
+    vaultDefs.forEach((v) => {
+      const meta = t(`vaults.${v.id}`);
+      const name = meta?.name || v.id;
+      const desc = meta?.desc || "";
+      const risk = t(`vaults.${v.riskKey}`);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        "vault" + (state.selectedVault?.id === v.id ? " selected" : "");
+      btn.innerHTML = `
+        <div>
+          <div class="vault-name">${name}</div>
+          <div class="vault-desc">${desc} · ${risk} · id ${v.strategyId}</div>
+        </div>
+        <div class="vault-apy">${v.apy.toFixed(1)}%</div>
+        <div class="vault-tvl">ETH</div>
+      `;
+      btn.addEventListener("click", () => {
+        state.selectedVault = { ...v, name };
+        renderVaults();
+        const dep = $("#btn-deposit-vault");
+        dep.disabled = false;
+        dep.textContent = `${t("earn.deposit")} ${name}`;
+        setStatus("#earn-status", `${name} · strategyId ${v.strategyId}`, null);
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  /* ── On-chain actions ── */
+  $("#btn-deploy-vault")?.addEventListener("click", async () => {
+    try {
+      setStatus("#ramp-status", t("ramp.deploying"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.deployVault(account);
+      state.vaultAddress = res.address;
+      setStatusHtml(
+        "#ramp-status",
+        `${t("ramp.deployed")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.deploy"), res.hash);
+      toast(t("toast.deployed"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#ramp-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $("#ramp-max")?.addEventListener("click", () => {
+    // leave some ETH for gas
+    const wei = state.walletEthWei > Chain.ethToWei("0.0002")
+      ? state.walletEthWei - Chain.ethToWei("0.0002")
+      : 0n;
+    $("#ramp-amount").value = Chain.weiToEth(wei);
+  });
+
+  $$(".preset").forEach((p) => {
+    p.addEventListener("click", () => {
+      $$(".preset").forEach((x) => x.classList.remove("active"));
+      p.classList.add("active");
+      if (p.dataset.eth) $("#ramp-amount").value = p.dataset.eth;
+    });
+  });
+
+  $("#btn-ramp")?.addEventListener("click", async () => {
+    const amount = $("#ramp-amount").value;
+    try {
+      setStatus("#ramp-status", t("ramp.busy"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.settleOnRamp(account, amount);
+      state.vaultAddress = res.vault;
+      setStatusHtml(
+        "#ramp-status",
+        `${t("ramp.success")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.settle"), res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#ramp-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $("#bridge-self")?.addEventListener("click", () => {
+    const a = Wallet.getState().account;
+    if (a) $("#bridge-to").value = a;
+  });
+
+  $("#btn-bridge")?.addEventListener("click", async () => {
+    const to = ($("#bridge-to").value || "").trim();
+    const amount = $("#bridge-amt").value;
+    try {
+      setStatus("#bridge-status", t("bridge.busy"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.transferEth(account, to, amount);
+      setStatusHtml(
+        "#bridge-status",
+        `${t("bridge.done")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.transfer"), res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#bridge-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $("#btn-deposit-vault")?.addEventListener("click", async () => {
+    if (!state.selectedVault) return;
+    const amount = $("#earn-amount").value;
+    try {
+      setStatus("#earn-status", t("earn.busy"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.deposit(
+        account,
+        amount,
+        state.selectedVault.strategyId
+      );
+      state.vaultAddress = res.vault;
+      setStatusHtml(
+        "#earn-status",
+        `${t("earn.success")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(`${t("activity.deposit")} ${state.selectedVault.name}`, res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#earn-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $("#btn-withdraw-vault")?.addEventListener("click", async () => {
+    try {
+      setStatus("#earn-status", t("earn.withdrawBusy"), "busy");
+      const account = await requireAccount();
+      if (!Chain.getVaultAddress(account)) throw new Error("NO_VAULT");
+      const res = await Chain.withdrawAll(account);
+      setStatusHtml(
+        "#earn-status",
+        `${t("earn.withdrawOk")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.withdraw"), res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#earn-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $("#btn-supply")?.addEventListener("click", async () => {
+    const amount = $("#lend-amount").value;
+    try {
+      setStatus("#lend-status", t("lend.busy"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.deposit(account, amount, 5);
+      state.vaultAddress = res.vault;
+      setStatusHtml(
+        "#lend-status",
+        `${t("lend.suppliedOk")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.lend"), res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#lend-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $("#btn-borrow")?.addEventListener("click", async () => {
+    try {
+      setStatus("#lend-status", t("lend.withdrawBusy"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.withdrawAll(account);
+      setStatusHtml(
+        "#lend-status",
+        `${t("lend.withdrawOk")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.withdraw"), res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#lend-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  $$(".product-card.selectable").forEach((card) => {
+    card.addEventListener("click", () => {
+      $$(".product-card.selectable").forEach((c) => c.classList.remove("selected"));
+      card.classList.add("selected");
+      state.selectedStructure = Number(card.dataset.strategy);
+      setStatus(
+        "#structure-status",
+        `${t("structure.selected")} strategyId ${state.selectedStructure}`,
+        null
+      );
+    });
+  });
+
+  $("#btn-structure")?.addEventListener("click", async () => {
+    if (!state.selectedStructure) {
+      toast(t("structure.pick"));
+      return;
+    }
+    const amount = $("#structure-amount").value;
+    try {
+      setStatus("#structure-status", t("structure.busy"), "busy");
+      const account = await requireAccount();
+      const res = await Chain.deposit(account, amount, state.selectedStructure);
+      state.vaultAddress = res.vault;
+      setStatusHtml(
+        "#structure-status",
+        `${t("structure.opened")} <a class="tx-link" href="${res.explorer}" target="_blank" rel="noopener">${res.hash.slice(0, 12)}…</a>`,
+        "ok"
+      );
+      logTx(t("activity.structure"), res.hash);
+      toast(t("toast.txOk"));
+      await refreshBalances();
+    } catch (e) {
+      setStatus("#structure-status", errMsg(e), "err");
+      toast(errMsg(e));
+    }
+  });
+
+  /* ── Nav / lang / wallet ── */
   $("#nav-burger")?.addEventListener("click", () => {
     $(".nav").classList.toggle("open");
   });
@@ -314,22 +547,16 @@
   });
   $("#btn-switch-net")?.addEventListener("click", async () => {
     try {
-      const label = $("#btn-switch-net");
-      if (label) label.textContent = t("app.walletSwitching");
       await Wallet.switchOrAddGiwa();
       await updateWalletUI(Wallet.getState());
       toast(t("toast.walletOk"));
     } catch (e) {
-      if (e?.code !== 4001) toast(t("toast.wrongNet"));
-    } finally {
-      const label = $("#btn-switch-net");
-      if (label) label.textContent = t("nav.switchNet");
+      if (e?.code !== 4001) toast(errMsg(e));
     }
   });
 
   Wallet.subscribe((snap) => updateWalletUI(snap));
 
-  /* ── Panels ── */
   $$(".rail-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       $$(".rail-item").forEach((b) => b.classList.remove("active"));
@@ -339,202 +566,72 @@
     });
   });
 
-  /* ── Ramp ── */
-  const rampAmount = $("#ramp-amount");
+  /* ── Canvas ambient ── */
+  function initCanvas() {
+    const canvas = $("#tile-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let w, h, tiles = [], raf;
 
-  $("#ramp-max")?.addEventListener("click", () => {
-    rampAmount.value = state.upbitKrw;
-  });
-
-  $$(".preset").forEach((p) => {
-    p.addEventListener("click", () => {
-      $$(".preset").forEach((x) => x.classList.remove("active"));
-      p.classList.add("active");
-      rampAmount.value = p.dataset.amt;
-    });
-  });
-
-  $("#btn-ramp")?.addEventListener("click", async () => {
-    const amt = Number(rampAmount.value);
-    if (!amt || amt < 10_000) {
-      toast(t("ramp.errMin"));
-      return;
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
     }
-    if (amt > state.upbitKrw) {
-      toast(t("ramp.errBal"));
-      setStatus("#ramp-status", t("ramp.errBal"), null);
-      return;
+    function spawn() {
+      tiles = Array.from({ length: 16 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        s: 16 + Math.random() * 36,
+        r: (Math.random() - 0.5) * 0.4,
+        a: 0.03 + Math.random() * 0.05,
+        vx: (Math.random() - 0.5) * 0.12,
+        vy: (Math.random() - 0.5) * 0.08,
+        hue: Math.random() > 0.5 ? 18 : 160,
+      }));
     }
-    const btn = $("#btn-ramp");
-    btn.disabled = true;
-    setStatus("#ramp-status", t("ramp.busyAuth"), "busy");
-    await wait(700);
-    setStatus("#ramp-status", t("ramp.busyBridge"), "busy");
-    await wait(900);
-    setStatus("#ramp-status", t("ramp.busySettle"), "busy");
-    await wait(600);
-    state.upbitKrw -= amt;
-    state.giwaKrw += amt;
-    updateSummary();
-    setStatus("#ramp-status", t("ramp.success"), "ok");
-    logActivity(t("activity.ramp").replace("{amt}", fmt(amt)));
-    toast(t("toast.rampOk"));
-    btn.disabled = false;
-  });
-
-  /* ── Bridge ── */
-  function syncBridgeUI() {
-    const from = $("#bridge-from");
-    const toLabel = $("#bridge-to-label");
-    if (!from || !toLabel) return;
-    if (state.bridgeFromUpbit) {
-      from.value = "upbit";
-      toLabel.textContent = t("bridge.giwa");
-    } else {
-      from.value = "giwa";
-      toLabel.textContent = t("bridge.upbit");
+    function frame() {
+      ctx.clearRect(0, 0, w, h);
+      for (const t of tiles) {
+        t.x += t.vx;
+        t.y += t.vy;
+        t.r += 0.001;
+        if (t.x < -50) t.x = w + 50;
+        if (t.x > w + 50) t.x = -50;
+        if (t.y < -50) t.y = h + 50;
+        if (t.y > h + 50) t.y = -50;
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.r);
+        ctx.fillStyle = `hsla(${t.hue}, 80%, 55%, ${t.a})`;
+        ctx.strokeStyle = `hsla(${t.hue}, 80%, 60%, ${t.a * 1.4})`;
+        const s = t.s;
+        const r = 4;
+        const x = -s / 2;
+        const y = -s / 2;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + s, y, x + s, y + s, r);
+        ctx.arcTo(x + s, y + s, x, y + s, r);
+        ctx.arcTo(x, y + s, x, y, r);
+        ctx.arcTo(x, y, x + s, y, r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      raf = requestAnimationFrame(frame);
     }
-    const amt = Number($("#bridge-amt").value) || 0;
-    $("#bridge-preview").textContent = fmt(amt);
-  }
-
-  $("#bridge-from")?.addEventListener("change", (e) => {
-    state.bridgeFromUpbit = e.target.value === "upbit";
-    syncBridgeUI();
-  });
-  $("#bridge-amt")?.addEventListener("input", syncBridgeUI);
-  $("#bridge-flip")?.addEventListener("click", () => {
-    state.bridgeFromUpbit = !state.bridgeFromUpbit;
-    syncBridgeUI();
-  });
-
-  $("#btn-bridge")?.addEventListener("click", async () => {
-    const amt = Number($("#bridge-amt").value);
-    if (!amt || amt < 1000) {
-      toast(t("bridge.errAmt"));
-      return;
+    resize();
+    spawn();
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      frame();
     }
-    const fromUpbit = state.bridgeFromUpbit;
-    const source = fromUpbit ? state.upbitKrw : state.giwaKrw;
-    if (amt > source) {
-      toast(fromUpbit ? t("bridge.errUpbit") : t("bridge.errGiwa"));
-      return;
-    }
-    const btn = $("#btn-bridge");
-    btn.disabled = true;
-    setStatus("#bridge-status", t("bridge.busy"), "busy");
-    await wait(1000);
-    if (fromUpbit) {
-      state.upbitKrw -= amt;
-      state.giwaKrw += amt;
-      logActivity(t("activity.bridgeIn").replace("{amt}", fmt(amt)));
-    } else {
-      state.giwaKrw -= amt;
-      state.upbitKrw += amt;
-      logActivity(t("activity.bridgeOut").replace("{amt}", fmt(amt)));
-    }
-    updateSummary();
-    setStatus("#bridge-status", t("bridge.done"), "ok");
-    toast(t("toast.bridgeOk"));
-    btn.disabled = false;
-  });
-
-  /* ── Earn ── */
-  function renderVaults() {
-    const list = $("#vault-list");
-    if (!list) return;
-    list.innerHTML = "";
-    vaultDefs.forEach((v) => {
-      const meta = t(`vaults.${v.id}`);
-      const name = meta?.name || v.id;
-      const desc = meta?.desc || "";
-      const risk = t(`vaults.${v.riskKey}`);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className =
-        "vault" + (state.selectedVault?.id === v.id ? " selected" : "");
-      btn.innerHTML = `
-        <div>
-          <div class="vault-name">${name}</div>
-          <div class="vault-desc">${desc} · ${risk}</div>
-        </div>
-        <div class="vault-apy">${v.apy.toFixed(1)}%</div>
-        <div class="vault-tvl">${v.tvl}</div>
-      `;
-      btn.addEventListener("click", () => {
-        state.selectedVault = { ...v, name };
-        renderVaults();
-        const dep = $("#btn-deposit-vault");
-        dep.disabled = false;
-        dep.textContent = `${t("earn.deposit")} ${name}`;
-        setStatus(
-          "#earn-status",
-          `${name} @ ${v.apy}% APY`,
-          null
-        );
-      });
-      list.appendChild(btn);
+    window.addEventListener("resize", () => {
+      resize();
+      spawn();
     });
   }
 
-  $("#btn-deposit-vault")?.addEventListener("click", async () => {
-    if (!state.selectedVault) return;
-    if (state.giwaKrw <= 0) {
-      toast(t("earn.noBal"));
-      setStatus("#earn-status", t("earn.noBal"), null);
-      return;
-    }
-    const amt = state.giwaKrw;
-    const btn = $("#btn-deposit-vault");
-    btn.disabled = true;
-    setStatus("#earn-status", t("earn.busy"), "busy");
-    await wait(900);
-    state.giwaKrw = 0;
-    state.vaultsDeposited += amt;
-    updateSummary();
-    setStatus("#earn-status", t("earn.success"), "ok");
-    logActivity(
-      t("activity.vault")
-        .replace("{amt}", fmt(amt))
-        .replace("{name}", state.selectedVault.name)
-        .replace("{apy}", state.selectedVault.apy)
-    );
-    toast(t("toast.vaultOk"));
-    btn.disabled = false;
-    btn.textContent = `${t("earn.deposit")} ${state.selectedVault.name}`;
-  });
-
-  /* ── Lend ── */
-  $("#btn-supply")?.addEventListener("click", async () => {
-    if (state.giwaKrw < 100_000) {
-      toast(t("lend.needBal"));
-      setStatus("#lend-status", t("lend.needBal"), null);
-      return;
-    }
-    setStatus("#lend-status", t("lend.busy"), "busy");
-    await wait(800);
-    const amt = Math.min(state.giwaKrw, 1_000_000);
-    state.giwaKrw -= amt;
-    state.vaultsDeposited += amt;
-    updateSummary();
-    setStatus("#lend-status", t("lend.suppliedOk"), "ok");
-    logActivity(t("activity.supply").replace("{amt}", fmt(amt)));
-    toast(t("toast.supplyOk"));
-  });
-
-  $("#btn-borrow")?.addEventListener("click", () => {
-    setStatus("#lend-status", t("lend.borrowHint"), "busy");
-    toast(t("toast.borrowDemo"));
-    logActivity(t("activity.borrow"));
-  });
-
-  $("#btn-structure")?.addEventListener("click", () => {
-    setStatus("#structure-status", t("structure.opened"), "ok");
-    toast(t("toast.structure"));
-    logActivity(t("activity.structure"));
-  });
-
-  /* ── Counters ── */
   function animateCounters() {
     $$("[data-count]").forEach((el) => {
       const target = parseFloat(el.dataset.count);
@@ -556,5 +653,13 @@
   applyI18n();
   animateCounters();
   initCanvas();
+  Chain.loadArtifact().catch(() => {
+    console.warn("tile-vault.json missing — deploy will fail until artifact is served");
+  });
   Wallet.silentRestore().then((snap) => updateWalletUI(snap));
+
+  // refresh balances periodically when connected
+  setInterval(() => {
+    if (Wallet.getState().account) refreshBalances();
+  }, 15000);
 })();
