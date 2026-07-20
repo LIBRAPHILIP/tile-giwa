@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TILE 타일 — 업비트 네이티브 GIWA 디파이 허브</title>
+  <meta name="description" content="업비트 KRW를 바로 입금하고, GIWA에 원클릭 브릿지한 뒤 즉시 수익을 시작하세요." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-mesh" aria-hidden="true"></div>
+  <canvas id="tile-canvas" class="tile-canvas" aria-hidden="true"></canvas>
+
+  <header class="nav">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="14" width="12" height="12" rx="2.5" fill="#FF6B35" transform="rotate(-12 8 20)"/>
+          <rect x="10" y="8" width="12" height="12" rx="2.5" fill="#FFB347" opacity=".9" transform="rotate(8 16 14)"/>
+          <rect x="16" y="16" width="12" height="12" rx="2.5" fill="#00D4AA" opacity=".85" transform="rotate(-6 22 22)"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">TILE</span>
+        <span class="brand-ko">타일</span>
+      </span>
+      <span class="brand-badge">GIWA</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="#flow" data-i18n="nav.flow">이용 방법</a>
+      <a href="#products" data-i18n="nav.products">상품</a>
+      <a href="#app" data-i18n="nav.app">앱</a>
+      <a href="#why" data-i18n="nav.why">왜 TILE인가</a>
+    </nav>
+
+    <div class="nav-actions">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-locale="ko">KO</button>
+        <button type="button" class="lang-btn" data-locale="en">EN</button>
+      </div>
+      <button type="button" class="btn btn-wallet" id="btn-wallet">
+        <span class="wallet-dot" id="wallet-dot"></span>
+        <span id="wallet-label" data-i18n="nav.connect">지갑 연결</span>
+      </button>
+      <button type="button" class="btn btn-primary" data-scroll="#app" data-i18n="nav.launch">앱 열기</button>
+    </div>
+
+    <button type="button" class="nav-burger" id="nav-burger" aria-label="Menu">
+      <span></span><span></span>
+    </button>
+  </header>
+
+  <main id="top">
+    <!-- Hero bento -->
+    <section class="hero">
+      <div class="hero-main glass">
+        <p class="eyebrow">
+          <span class="pulse"></span>
+          <span data-i18n="hero.eyebrow">업비트 네이티브 · GIWA 체인 · OP 스택</span>
+        </p>
+        <h1>
+          <span data-i18n="hero.h1a">업비트 KRW.</span><br />
+          <span class="grad" data-i18n="hero.h1b">GIWA에서 수익.</span><br />
+          <span data-i18n="hero.h1c">원클릭.</span>
+        </h1>
+        <p class="lede" data-i18n="hero.lede">
+          TILE은 다른 L2가 따라올 수 없는 허브입니다. 업비트 잔고에서 KRW를 입금하고, GIWA 지갑으로 한 번에 옮긴 뒤 바로 굴리세요.
+        </p>
+        <div class="hero-cta">
+          <button type="button" class="btn btn-primary btn-lg" data-scroll="#app" data-i18n="hero.ctaPrimary">수익 시작</button>
+          <button type="button" class="btn btn-ghost btn-lg" data-scroll="#flow" data-i18n="hero.ctaSecondary">흐름 보기</button>
+        </div>
+      </div>
+
+      <div class="hero-side">
+        <div class="stat-bento glass">
+          <div class="stat">
+            <span class="stat-val"><span data-count="1">0</span><small>s</small></span>
+            <span class="stat-label" data-i18n="hero.statBlock">GIWA 블록 타임</span>
+          </div>
+          <div class="stat">
+            <span class="stat-val"><span data-count="8.4">0</span><small>%</small></span>
+            <span class="stat-label" data-i18n="hero.statApy">최고 볼트 APY</span>
+          </div>
+          <div class="stat">
+            <span class="stat-val">₩<span data-count="42">0</span><small>B+</small></span>
+            <span class="stat-label" data-i18n="hero.statTvl">시뮬레이션 TVL</span>
+          </div>
+        </div>
+
+        <div class="flow-preview glass">
+          <div class="fp-step">
+            <span class="fp-icon upbit">U</span>
+            <div>
+              <small data-i18n="hero.tile1Label">업비트 KRW</small>
+              <strong>₩12,400,000</strong>
+            </div>
+          </div>
+          <div class="fp-arrow">→</div>
+          <div class="fp-step">
+            <span class="fp-icon bridge">⇄</span>
+            <div>
+              <small data-i18n="hero.tile2Label">브릿지</small>
+              <strong data-i18n="hero.tile2Value">원클릭 · GIWA</strong>
+            </div>
+          </div>
+          <div class="fp-arrow">→</div>
+          <div class="fp-step">
+            <span class="fp-icon yield">◆</span>
+            <div>
+              <small data-i18n="hero.tile3Label">실시간 수익</small>
+              <strong class="gain" data-i18n="hero.tile3Value">오늘 +₩2,847</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="wallet-card glass" id="wallet-card">
+          <div class="wc-head">
+            <div>
+              <h3 data-i18n="app.walletTitle">GIWA 세폴리아</h3>
+              <p data-i18n="app.walletHint">MetaMask 등으로 테스트넷 연결</p>
+            </div>
+            <span class="net-chip" id="net-chip">91342</span>
+          </div>
+          <div class="wc-body" id="wc-body">
+            <div class="wc-idle" id="wc-idle">
+              <button type="button" class="btn btn-primary btn-block" id="btn-wallet-main" data-i18n="app.walletConnect">지갑 연결</button>
+            </div>
+            <div class="wc-connected hidden" id="wc-connected">
+              <div class="wc-row">
+                <span data-i18n="nav.connected">연결됨</span>
+                <strong id="wc-addr">—</strong>
+              </div>
+              <div class="wc-row">
+                <span data-i18n="app.walletBalance">테스트 ETH</span>
+                <strong id="wc-eth">—</strong>
+              </div>
+              <div class="wc-row warn hidden" id="wc-wrong">
+                <span data-i18n="app.walletWrong">잘못된 네트워크</span>
+                <button type="button" class="btn btn-sm btn-accent" id="btn-switch-net" data-i18n="nav.switchNet">GIWA로 전환</button>
+              </div>
+              <div class="wc-actions">
+                <a class="btn btn-ghost btn-sm" id="link-faucet" href="https://faucet.giwa.io/" target="_blank" rel="noopener" data-i18n="app.walletFaucet">파우셋</a>
+                <a class="btn btn-ghost btn-sm" id="link-explorer" href="https://sepolia-explorer.giwa.io" target="_blank" rel="noopener" data-i18n="app.walletExplorer">익스플로러</a>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-disconnect" data-i18n="app.walletDisconnect">연결 해제</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Flow -->
+    <section class="section" id="flow">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="flow.eyebrow">파이프라인</p>
+        <h2 data-i18n="flow.title">거래소 잔고에서 온체인 수익까지</h2>
+        <p class="section-sub" data-i18n="flow.sub">업비트처럼 익숙하게. 돈은 멈추지 않게.</p>
+      </div>
+      <ol class="bento-flow">
+        <li class="bento-card" style="--i:0">
+          <span class="step-num">01</span>
+          <h3 data-i18n="flow.s1t">업비트 연결</h3>
+          <p data-i18n="flow.s1d">보안 OAuth / API 연동. 입금 확인 전까지 자산은 움직이지 않습니다.</p>
+        </li>
+        <li class="bento-card" style="--i:1">
+          <span class="step-num">02</span>
+          <h3 data-i18n="flow.s2t">KRW 입금</h3>
+          <p data-i18n="flow.s2d">업비트 KRW를 TILE로. GIWA 스테이블 유동성으로 즉시 변환.</p>
+        </li>
+        <li class="bento-card" style="--i:2">
+          <span class="step-num">03</span>
+          <h3 data-i18n="flow.s3t">원클릭 브릿지</h3>
+          <p data-i18n="flow.s3d">업비트 잔고 ↔ GIWA 지갑. 멀티홉 없음. 가스 찾기 없음.</p>
+        </li>
+        <li class="bento-card accent" style="--i:3">
+          <span class="step-num">04</span>
+          <h3 data-i18n="flow.s4t">즉시 수익</h3>
+          <p data-i18n="flow.s4d">입금 순간 볼트·렌딩·구조화 상품으로 라우팅.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- App -->
+    <section class="section" id="app">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="app.eyebrow">라이브 데모</p>
+        <h2 data-i18n="app.title">램프 → 수익 경로 체험</h2>
+        <p class="section-sub" data-i18n="app.sub">인터랙티브 프로토타입. 실제 자금 없음. 메인넷 UX 미리보기.</p>
+      </div>
+
+      <div class="app-shell glass">
+        <aside class="app-rail">
+          <button type="button" class="rail-item active" data-panel="ramp"><i>↗</i><span data-i18n="app.railRamp">온램프</span></button>
+          <button type="button" class="rail-item" data-panel="bridge"><i>⇄</i><span data-i18n="app.railBridge">브릿지</span></button>
+          <button type="button" class="rail-item" data-panel="earn"><i>◆</i><span data-i18n="app.railEarn">수익</span></button>
+          <button type="button" class="rail-item" data-panel="lend"><i>☰</i><span data-i18n="app.railLend">렌딩</span></button>
+          <button type="button" class="rail-item" data-panel="structure"><i>▣</i><span data-i18n="app.railStructure">구조화</span></button>
+        </aside>
+
+        <div class="app-stage">
+          <!-- Ramp -->
+          <div class="panel active" id="panel-ramp">
+            <header class="panel-head">
+              <div>
+                <h3 data-i18n="ramp.title">업비트 KRW 온램프</h3>
+                <p data-i18n="ramp.sub">거래소 잔고 → TILE 입금</p>
+              </div>
+              <span class="chip chip-upbit" data-i18n="ramp.chip">업비트 연동</span>
+            </header>
+            <div class="balance-row">
+              <div class="balance-card">
+                <span data-i18n="ramp.avail">업비트 사용 가능</span>
+                <strong id="upbit-bal">₩ 18,500,000</strong>
+              </div>
+              <div class="balance-card">
+                <span data-i18n="ramp.wallet">TILE / GIWA 지갑</span>
+                <strong id="giwa-bal">₩ 0</strong>
+              </div>
+            </div>
+            <label class="field">
+              <span data-i18n="ramp.amount">금액 (KRW)</span>
+              <div class="field-row">
+                <input type="number" id="ramp-amount" value="5000000" min="10000" step="10000" />
+                <button type="button" class="btn btn-ghost btn-sm" id="ramp-max">MAX</button>
+              </div>
+            </label>
+            <div class="preset-row">
+              <button type="button" class="preset" data-amt="1000000">₩1M</button>
+              <button type="button" class="preset" data-amt="5000000">₩5M</button>
+              <button type="button" class="preset" data-amt="10000000">₩10M</button>
+            </div>
+            <div class="route-box">
+              <div class="route-line"><span data-i18n="ramp.path">경로</span><strong data-i18n="ramp.pathVal">업비트 KRW → 스테이블 → GIWA</strong></div>
+              <div class="route-line"><span data-i18n="ramp.time">예상 시간</span><strong data-i18n="ramp.timeVal">GIWA ~12초</strong></div>
+              <div class="route-line"><span data-i18n="ramp.fee">수수료</span><strong data-i18n="ramp.feeVal">네트워크 ≈₩1 + 램프 0.05%</strong></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="btn-ramp" data-i18n="ramp.cta">입금 & 브릿지</button>
+            <p class="panel-foot" id="ramp-status" data-i18n="ramp.ready">준비됨. 확인하면 시뮬레이션 입금이 실행됩니다.</p>
+          </div>
+
+          <!-- Bridge -->
+          <div class="panel" id="panel-bridge">
+            <header class="panel-head">
+              <div>
+                <h3 data-i18n="bridge.title">원클릭 브릿지</h3>
+                <p data-i18n="bridge.sub">업비트 잔고 ↔ GIWA 지갑</p>
+              </div>
+              <span class="chip" data-i18n="bridge.chip">네이티브</span>
+            </header>
+            <div class="bridge-swap">
+              <div class="bridge-side">
+                <label data-i18n="bridge.from">보내는 곳</label>
+                <select id="bridge-from">
+                  <option value="upbit" data-i18n="bridge.upbit">업비트 잔고</option>
+                  <option value="giwa" data-i18n="bridge.giwa">GIWA 지갑</option>
+                </select>
+                <input type="number" id="bridge-amt" value="2000000" />
+              </div>
+              <button type="button" class="bridge-flip" id="bridge-flip" aria-label="Flip">⇅</button>
+              <div class="bridge-side">
+                <label data-i18n="bridge.to">받는 곳</label>
+                <div class="bridge-to" id="bridge-to-label" data-i18n="bridge.giwa">GIWA 지갑</div>
+                <div class="bridge-preview" id="bridge-preview">₩ 2,000,000</div>
+              </div>
+            </div>
+            <ul class="bridge-perks">
+              <li data-i18n="bridge.p1">서드파티 브릿지 홉 없음</li>
+              <li data-i18n="bridge.p2">GIWA 가스 추상화 (~₩1)</li>
+              <li data-i18n="bridge.p3">업비트 ↔ GIWA 동일 신원</li>
+            </ul>
+            <button type="button" class="btn btn-primary btn-block" id="btn-bridge" data-i18n="bridge.cta">지금 브릿지</button>
+            <p class="panel-foot" id="bridge-status" data-i18n="bridge.idle">대기 중 — 전송 준비 완료.</p>
+          </div>
+
+          <!-- Earn -->
+          <div class="panel" id="panel-earn">
+            <header class="panel-head">
+              <div>
+                <h3 data-i18n="earn.title">수익 애그리게이터</h3>
+                <p data-i18n="earn.sub">GIWA 전략으로 자동 라우팅</p>
+              </div>
+              <span class="chip chip-live" data-i18n="earn.chip">실시간 APY</span>
+            </header>
+            <div class="vault-list" id="vault-list"></div>
+            <button type="button" class="btn btn-primary btn-block" id="btn-deposit-vault" disabled data-i18n="earn.select">볼트 선택</button>
+            <p class="panel-foot" id="earn-status" data-i18n="earn.hint">볼트를 선택하면 GIWA 잔고에서 예치를 시뮬레이션합니다.</p>
+          </div>
+
+          <!-- Lend -->
+          <div class="panel" id="panel-lend">
+            <header class="panel-head">
+              <div>
+                <h3 data-i18n="lend.title">렌딩 마켓</h3>
+                <p data-i18n="lend.sub">스테이블 공급. GIWA 자산 담보 대출.</p>
+              </div>
+            </header>
+            <div class="markets">
+              <div class="market">
+                <div class="market-top"><strong>KRW-S</strong><span>4.8% APY</span></div>
+                <div class="bar"><i style="--w:68%"></i></div>
+                <div class="market-meta"><span data-i18n="lend.util">이용률</span> 68%<span>₩12.4B</span></div>
+              </div>
+              <div class="market">
+                <div class="market-top"><strong>USDT</strong><span>6.1% APY</span></div>
+                <div class="bar"><i style="--w:74%"></i></div>
+                <div class="market-meta"><span data-i18n="lend.util">이용률</span> 74%<span>₩8.1B</span></div>
+              </div>
+              <div class="market">
+                <div class="market-top"><strong>ETH</strong><span>3.2% APY</span></div>
+                <div class="bar"><i style="--w:41%"></i></div>
+                <div class="market-meta"><span data-i18n="lend.collat">담보 준비</span><span>—</span></div>
+              </div>
+            </div>
+            <div class="lend-actions">
+              <button type="button" class="btn btn-primary" id="btn-supply" data-i18n="lend.supply">공급</button>
+              <button type="button" class="btn btn-ghost" id="btn-borrow" data-i18n="lend.borrow">대출</button>
+            </div>
+            <p class="panel-foot" id="lend-status" data-i18n="lend.status">마켓은 GIWA 블록(~1초)마다 갱신됩니다.</p>
+          </div>
+
+          <!-- Structure -->
+          <div class="panel" id="panel-structure">
+            <header class="panel-head">
+              <div>
+                <h3 data-i18n="structure.title">구조화 상품</h3>
+                <p data-i18n="structure.sub">“업비트 같지만 온체인” — 명확한 리스크, 고정 결과</p>
+              </div>
+            </header>
+            <div class="product-cards">
+              <article class="product-card">
+                <h4 data-i18n="structure.dual">KRW 듀얼 언</h4>
+                <p data-i18n="structure.dualD">KRW 스테이블 구간 수익. 목표 APY 9–14%.</p>
+                <span class="risk low" data-i18n="structure.riskLow">낮음–중간 위험</span>
+              </article>
+              <article class="product-card">
+                <h4 data-i18n="structure.eth">ETH 래더</h4>
+                <p data-i18n="structure.ethD">ETH 연동 주간 스텝업. 원금 보호 트랜치 옵션.</p>
+                <span class="risk med" data-i18n="structure.riskMed">중간 위험</span>
+              </article>
+              <article class="product-card">
+                <h4 data-i18n="structure.boost">업비트 포인트 부스트</h4>
+                <p data-i18n="structure.boostD">TILE 볼트 보유 시 거래소 연동 로열티 부스트(컨셉).</p>
+                <span class="risk low" data-i18n="structure.riskUtil">유틸리티</span>
+              </article>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="btn-structure" data-i18n="structure.cta">구조 살펴보기</button>
+            <p class="panel-foot" id="structure-status" data-i18n="structure.status">구조화 상품은 GIWA에서 투명한 온체인 조건으로 정산됩니다.</p>
+          </div>
+        </div>
+
+        <aside class="app-summary">
+          <h4 data-i18n="app.snapTitle">포트폴리오</h4>
+          <div class="snap-row"><span data-i18n="app.snapUpbit">업비트 (연동)</span><strong id="sum-upbit">₩18.5M</strong></div>
+          <div class="snap-row"><span data-i18n="app.snapGiwa">GIWA 지갑</span><strong id="sum-giwa">₩0</strong></div>
+          <div class="snap-row"><span data-i18n="app.snapVaults">볼트 예치</span><strong id="sum-vaults">₩0</strong></div>
+          <div class="snap-row highlight"><span data-i18n="app.snapYield">예상 일 수익</span><strong id="sum-yield">₩0</strong></div>
+          <div class="activity" id="activity">
+            <p class="activity-empty" data-i18n="app.activityEmpty">활동 내역이 여기에 표시됩니다…</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Products -->
+    <section class="section" id="products">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="products.eyebrow">상품 스위트</p>
+        <h2 data-i18n="products.title">업비트의 익숙함. 온체인의 힘.</h2>
+        <p class="section-sub" data-i18n="products.sub">거래소 사용자를 하룻밤 사이 디파이 사용자로.</p>
+      </div>
+      <div class="suite">
+        <article class="suite-card glass">
+          <div class="suite-icon">◎</div>
+          <h3 data-i18n="products.yieldT">수익 애그리게이터</h3>
+          <p data-i18n="products.yieldD">한 번 예치, 여러 전략. TILE이 GIWA 유동성·리스테이크·스테이블 풀로 순 APY를 극대화합니다.</p>
+          <ul>
+            <li data-i18n="products.y1">자동 복리 볼트</li>
+            <li data-i18n="products.y2">리스크 티어: 코어 / 그로스 / 엣지</li>
+            <li data-i18n="products.y3">KRW 기준 손익</li>
+          </ul>
+        </article>
+        <article class="suite-card glass featured">
+          <div class="suite-tag" data-i18n="products.flag">플래그십</div>
+          <div class="suite-icon">↗</div>
+          <h3 data-i18n="products.rampT">네이티브 온·오프램프</h3>
+          <p data-i18n="products.rampD">해자. 업비트 KRW를 GIWA로 — 그리고 다시 거래소로. 앱 다섯 개 배울 필요 없음.</p>
+          <ul>
+            <li data-i18n="products.r1">업비트 잔고 동기화</li>
+            <li data-i18n="products.r2">GIWA 지갑 원클릭 브릿지</li>
+            <li data-i18n="products.r3">거래소 KRW로 오프램프</li>
+          </ul>
+        </article>
+        <article class="suite-card glass">
+          <div class="suite-icon">▣</div>
+          <h3 data-i18n="products.lendT">구조화 + 렌딩</h3>
+          <p data-i18n="products.lendD">거래소 이자 상품처럼. 듀얼 커런시, 고정 노트, 공급/대출 — 한국어 UX.</p>
+          <ul>
+            <li data-i18n="products.l1">KRW-S / USDT 렌딩</li>
+            <li data-i18n="products.l2">듀얼 언 & 래더</li>
+            <li data-i18n="products.l3">기관용 리포팅</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Why -->
+    <section class="section" id="why">
+      <div class="why-grid">
+        <div class="why-copy">
+          <p class="eyebrow" data-i18n="why.eyebrow">왜 TILE × GIWA</p>
+          <h2 data-i18n="why.title">이 수준의 연동은 다른 L2에 없습니다</h2>
+          <p data-i18n="why.body">GIWA는 두나무/업비트가 OP 스택으로 만든 L2입니다. ~1초 블록, 약 1원 수수료, 거래소급 레일. TILE은 그 위에 올라갑니다.</p>
+          <ul class="why-list">
+            <li>
+              <strong data-i18n="why.b1t">거래소 네이티브 온보딩</strong>
+              <span data-i18n="why.b1d">이미 업비트 KYC와 잔고를 신뢰합니다.</span>
+            </li>
+            <li>
+              <strong data-i18n="why.b2t">OP Enterprise 셀프 매니지드 L2</strong>
+              <span data-i18n="why.b2d">시퀀서 통제 + 기관급 포스처.</span>
+            </li>
+            <li>
+              <strong data-i18n="why.b3t">“업비트 같지만 온체인”</strong>
+              <span data-i18n="why.b3d">한국 사용자가 아는 UX — 호가창 대신 볼트.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="why-panel glass">
+          <div class="compare">
+            <div class="compare-row head">
+              <span></span>
+              <span data-i18n="why.other">다른 L2</span>
+              <span data-i18n="why.tile">TILE on GIWA</span>
+            </div>
+            <div class="compare-row"><span data-i18n="why.c1">KRW 온램프</span><span class="bad" data-i18n="why.c1b">서드파티</span><span class="good" data-i18n="why.c1g">업비트 네이티브</span></div>
+            <div class="compare-row"><span data-i18n="why.c2">브릿지 UX</span><span class="bad" data-i18n="why.c2b">멀티홉</span><span class="good" data-i18n="why.c2g">원클릭</span></div>
+            <div class="compare-row"><span data-i18n="why.c3">수수료 UX</span><span class="bad" data-i18n="why.c3b">가스 찾기</span><span class="good" data-i18n="why.c3g">~₩1 블록</span></div>
+            <div class="compare-row"><span data-i18n="why.c4">신뢰</span><span class="bad" data-i18n="why.c4b">새 지갑 먼저</span><span class="good" data-i18n="why.c4g">거래소 우선</span></div>
+            <div class="compare-row"><span data-i18n="why.c5">제품 느낌</span><span class="bad" data-i18n="why.c5b">디파이 용어</span><span class="good" data-i18n="why.c5g">업비트식 이자</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta-band">
+      <div class="cta-inner glass">
+        <h2 data-i18n="cta.title">첫 타일을 쌓으세요.</h2>
+        <p data-i18n="cta.sub">KRW 인. 수익 아웃. 업비트가 DNA인 L2, GIWA 위에.</p>
+        <div class="hero-cta center">
+          <button type="button" class="btn btn-primary btn-lg" data-scroll="#app" data-i18n="cta.open">데모 열기</button>
+          <a class="btn btn-ghost btn-lg" href="https://giwa.io/home" target="_blank" rel="noopener" data-i18n="cta.explore">GIWA 살펴보기</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-brand">
+      <span class="brand-name">TILE</span>
+      <span class="brand-ko">타일</span>
+      <span data-i18n="footer.tag">GIWA 체인 업비트 네이티브 디파이 허브 컨셉</span>
+    </div>
+    <div class="footer-links">
+      <a href="https://docs.giwa.io/" target="_blank" rel="noopener">Docs</a>
+      <a href="https://sepolia-explorer.giwa.io" target="_blank" rel="noopener">Explorer</a>
+      <a href="https://faucet.giwa.io/" target="_blank" rel="noopener">Faucet</a>
+      <a href="https://giwa.io/home" target="_blank" rel="noopener">giwa.io</a>
+    </div>
+    <p class="footer-note" data-i18n="footer.note">컨셉 데모입니다. 두나무·업비트·옵티미즘 재단과 무관합니다. 실제 자금·공식 API 없음. 지갑 연결은 GIWA 세폴리아 테스트넷 스텁입니다.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="i18n.js"></script>
+  <script src="wallet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
