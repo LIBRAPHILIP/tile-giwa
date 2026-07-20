@@ -103,9 +103,9 @@
   async function requireAccount() {
     let snap = Wallet.getState();
     if (!snap.account) {
-      snap = await Wallet.connect();
+      openWalletModal();
+      throw new Error("NO_ACCOUNT");
     }
-    if (!snap.account) throw new Error("NO_ACCOUNT");
     if (!snap.isGiwa) {
       await Wallet.switchOrAddGiwa();
       snap = Wallet.getState();
@@ -194,6 +194,7 @@
 
     renderVaults();
     paintBalances();
+    refreshWalletBadges();
     updateWalletUI(Wallet.getState());
   }
 
@@ -206,6 +207,33 @@
   }
 
   /* ── Wallet UI ── */
+  function refreshWalletBadges() {
+    const list = Wallet.listWallets();
+    const byId = Object.fromEntries(list.map((w) => [w.id, w]));
+    $$("[data-wallet-status]").forEach((el) => {
+      const id = el.getAttribute("data-wallet-status");
+      const w = byId[id];
+      if (w?.installed) {
+        el.textContent = t("wallet.detected");
+        el.classList.add("on");
+        el.classList.remove("off");
+      } else {
+        el.textContent = t("wallet.install");
+        el.classList.add("off");
+        el.classList.remove("on");
+      }
+    });
+  }
+
+  function openWalletModal() {
+    refreshWalletBadges();
+    $("#wallet-modal")?.classList.remove("hidden");
+  }
+
+  function closeWalletModal() {
+    $("#wallet-modal")?.classList.add("hidden");
+  }
+
   async function updateWalletUI(snap) {
     const btn = $("#btn-wallet");
     const label = $("#wallet-label");
@@ -215,6 +243,7 @@
     const wrong = $("#wc-wrong");
 
     btn?.classList.remove("connected", "wrong");
+    refreshWalletBadges();
 
     if (!snap.account) {
       if (label) label.textContent = t("nav.connect");
@@ -228,12 +257,20 @@
       return;
     }
 
+    const wName =
+      state.locale === "ko"
+        ? snap.walletNameKo || snap.walletName || ""
+        : snap.walletName || "";
     if (label) label.textContent = snap.shortAddress;
     btn?.classList.add("connected");
     idle?.classList.add("hidden");
     connected?.classList.remove("hidden");
     const addrEl = $("#wc-addr");
-    if (addrEl) addrEl.textContent = snap.shortAddress;
+    if (addrEl) {
+      addrEl.textContent = wName
+        ? `${snap.shortAddress} · ${wName}`
+        : snap.shortAddress;
+    }
 
     if (!snap.isGiwa) {
       btn?.classList.add("wrong");
@@ -259,17 +296,44 @@
     await refreshBalances();
   }
 
-  async function handleConnect() {
+  /** Open picker if not already connected; nav reconnect uses same modal */
+  function handleConnect() {
+    const snap = Wallet.getState();
+    if (snap.account) {
+      // already connected — show modal to switch wallet
+      openWalletModal();
+      return;
+    }
+    openWalletModal();
+  }
+
+  async function connectWith(walletId) {
     try {
       const label = $("#wallet-label");
       if (label) label.textContent = t("app.walletConnecting");
-      const snap = await Wallet.connect();
+      closeWalletModal();
+      const snap = await Wallet.connect(walletId);
       await updateWalletUI(snap);
-      if (snap.account) toast(t("toast.walletOk"));
+      if (snap.account) {
+        const name =
+          state.locale === "ko"
+            ? snap.walletNameKo || snap.walletName
+            : snap.walletName;
+        toast(
+          name
+            ? `${t("toast.walletOk")} · ${name}`
+            : t("toast.walletOk")
+        );
+      }
     } catch (e) {
       if (e?.message === "NO_PROVIDER") {
         toast(t("toast.noWallet"));
-        window.open("https://metamask.io/download/", "_blank");
+        const dl =
+          e.download ||
+          (walletId === "okx"
+            ? "https://www.okx.com/download"
+            : "https://metamask.io/download/");
+        window.open(dl, "_blank");
       } else if (e?.code !== 4001) {
         toast(errMsg(e));
       }
@@ -540,6 +604,16 @@
 
   $("#btn-wallet")?.addEventListener("click", handleConnect);
   $("#btn-wallet-main")?.addEventListener("click", handleConnect);
+  $("#wallet-modal-close")?.addEventListener("click", closeWalletModal);
+  $("#wallet-modal")?.addEventListener("click", (e) => {
+    if (e.target === $("#wallet-modal")) closeWalletModal();
+  });
+  document.addEventListener("click", (e) => {
+    const opt = e.target.closest?.("[data-wallet]");
+    if (!opt) return;
+    const id = opt.getAttribute("data-wallet");
+    if (id) connectWith(id);
+  });
   $("#btn-disconnect")?.addEventListener("click", () => {
     Wallet.disconnect();
     updateWalletUI(Wallet.getState());

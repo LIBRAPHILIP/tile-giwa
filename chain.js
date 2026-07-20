@@ -16,8 +16,14 @@ window.TileChain = (function () {
   let artifact = null;
 
   function provider() {
-    if (!window.ethereum) throw new Error("NO_PROVIDER");
-    return window.ethereum;
+    const p =
+      (window.TileWallet && window.TileWallet.getProvider()) ||
+      window.okxwallet?.ethereum ||
+      window.okxwallet ||
+      window.ethereum ||
+      null;
+    if (!p) throw new Error("NO_PROVIDER");
+    return p;
   }
 
   function vaultKey(account) {

@@ -129,7 +129,26 @@
           </div>
           <div class="wc-body" id="wc-body">
             <div class="wc-idle" id="wc-idle">
-              <button type="button" class="btn btn-primary btn-block" id="btn-wallet-main" data-i18n="app.walletConnect">지갑 연결</button>
+              <div class="wallet-options" id="wallet-options">
+                <button type="button" class="wallet-option" data-wallet="okx" id="btn-connect-okx">
+                  <span class="wo-icon okx" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 3h7.5v7.5H3V3zm10.5 0H21v7.5h-7.5V3zM3 13.5H10.5V21H3v-7.5zm10.5 3.75h3.75V13.5H21v7.5h-3.75v-3.75H13.5V21H9.75v-7.5h3.75v3.75z" fill="currentColor"/></svg>
+                  </span>
+                  <span class="wo-text">
+                    <strong>OKX Wallet</strong>
+                    <small data-i18n="wallet.okxHint">OKX 브라우저 확장 / 앱</small>
+                  </span>
+                  <span class="wo-badge" data-wallet-status="okx"></span>
+                </button>
+                <button type="button" class="wallet-option" data-wallet="metamask" id="btn-connect-mm">
+                  <span class="wo-icon metamask" aria-hidden="true">🦊</span>
+                  <span class="wo-text">
+                    <strong>MetaMask</strong>
+                    <small data-i18n="wallet.mmHint">브라우저 확장</small>
+                  </span>
+                  <span class="wo-badge" data-wallet-status="metamask"></span>
+                </button>
+              </div>
             </div>
             <div class="wc-connected hidden" id="wc-connected">
               <div class="wc-row">
@@ -480,6 +499,37 @@
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Wallet picker modal -->
+  <div class="modal-backdrop hidden" id="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+    <div class="modal-card glass">
+      <header class="modal-head">
+        <h3 id="wallet-modal-title" data-i18n="wallet.pickTitle">지갑 선택</h3>
+        <button type="button" class="modal-close" id="wallet-modal-close" aria-label="Close">×</button>
+      </header>
+      <p class="modal-sub" data-i18n="wallet.pickSub">GIWA Sepolia에서 사용할 지갑을 고르세요.</p>
+      <div class="wallet-options modal-wallets" id="wallet-modal-list">
+        <button type="button" class="wallet-option" data-wallet="okx">
+          <span class="wo-icon okx" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 3h7.5v7.5H3V3zm10.5 0H21v7.5h-7.5V3zM3 13.5H10.5V21H3v-7.5zm10.5 3.75h3.75V13.5H21v7.5h-3.75v-3.75H13.5V21H9.75v-7.5h3.75v3.75z" fill="currentColor"/></svg>
+          </span>
+          <span class="wo-text">
+            <strong>OKX Wallet</strong>
+            <small data-i18n="wallet.okxHint">OKX 브라우저 확장 / 앱</small>
+          </span>
+          <span class="wo-badge" data-wallet-status="okx"></span>
+        </button>
+        <button type="button" class="wallet-option" data-wallet="metamask">
+          <span class="wo-icon metamask" aria-hidden="true">🦊</span>
+          <span class="wo-text">
+            <strong>MetaMask</strong>
+            <small data-i18n="wallet.mmHint">브라우저 확장</small>
+          </span>
+          <span class="wo-badge" data-wallet-status="metamask"></span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script src="i18n.js"></script>
   <script src="wallet.js"></script>

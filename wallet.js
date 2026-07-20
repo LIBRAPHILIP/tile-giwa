@@ -1,5 +1,6 @@
 /**
- * GIWA Sepolia wallet — EIP-1193 (MetaMask / compatible)
+ * GIWA Sepolia wallet — EIP-1193
+ * Supports MetaMask, OKX Wallet, and other injected providers.
  * Chain ID 91342 · RPC https://sepolia-rpc.giwa.io
  */
 window.GIWA_CHAIN = {
@@ -16,8 +17,36 @@ window.GIWA_CHAIN = {
 
 window.TileWallet = (function () {
   const CHAIN = window.GIWA_CHAIN;
+  const STORAGE_KEY = "tile-wallet-id";
+
+  const CATALOG = {
+    okx: {
+      id: "okx",
+      name: "OKX Wallet",
+      nameKo: "OKX 지갑",
+      download: "https://www.okx.com/download",
+      icon: "okx",
+    },
+    metamask: {
+      id: "metamask",
+      name: "MetaMask",
+      nameKo: "메타마스크",
+      download: "https://metamask.io/download/",
+      icon: "metamask",
+    },
+    injected: {
+      id: "injected",
+      name: "Browser Wallet",
+      nameKo: "브라우저 지갑",
+      download: "https://www.okx.com/download",
+      icon: "injected",
+    },
+  };
+
   let account = null;
   let chainId = null;
+  let activeProvider = null;
+  let activeWalletId = localStorage.getItem(STORAGE_KEY) || null;
   const listeners = new Set();
 
   function emit() {
@@ -29,18 +58,131 @@ window.TileWallet = (function () {
     });
   }
 
+  function isOkxProvider(p) {
+    if (!p) return false;
+    return !!(
+      p.isOkxWallet ||
+      p.isOKXWallet ||
+      p === window.okxwallet ||
+      p === window.okxwallet?.ethereum
+    );
+  }
+
+  function isMetaMaskProvider(p) {
+    if (!p) return false;
+    // OKX sometimes sets isMetaMask for compatibility — prefer explicit OKX first
+    if (isOkxProvider(p)) return false;
+    return !!(p.isMetaMask && !p.isBraveWallet);
+  }
+
+  /** Collect unique EIP-1193 providers currently injected */
+  function discoverProviders() {
+    const found = [];
+    const seen = new Set();
+
+    function add(id, provider) {
+      if (!provider || typeof provider.request !== "function") return;
+      if (seen.has(provider)) return;
+      seen.add(provider);
+      found.push({ id, provider, ...CATALOG[id] });
+    }
+
+    // OKX — prefer dedicated injection
+    const okx =
+      window.okxwallet?.ethereum ||
+      window.okxwallet ||
+      null;
+    if (okx) add("okx", okx);
+
+    // Multi-provider array (EIP-6963-ish / MetaMask multi-inject)
+    const eth = window.ethereum;
+    if (eth?.providers && Array.isArray(eth.providers)) {
+      for (const p of eth.providers) {
+        if (isOkxProvider(p)) add("okx", p);
+        else if (isMetaMaskProvider(p)) add("metamask", p);
+        else add("injected", p);
+      }
+    } else if (eth) {
+      if (isOkxProvider(eth)) add("okx", eth);
+      else if (isMetaMaskProvider(eth)) add("metamask", eth);
+      else if (!okx || eth !== okx) add("injected", eth);
+    }
+
+    // Dedupe by id — keep first (okx preference when listed twice)
+    const byId = new Map();
+    for (const w of found) {
+      if (!byId.has(w.id)) byId.set(w.id, w);
+    }
+    return [...byId.values()];
+  }
+
+  function listWallets() {
+    const installed = discoverProviders();
+    const installedIds = new Set(installed.map((w) => w.id));
+    // Always surface OKX + MetaMask in picker (install CTA if missing)
+    const list = [];
+    for (const id of ["okx", "metamask"]) {
+      const hit = installed.find((w) => w.id === id);
+      if (hit) {
+        list.push({ ...hit, installed: true });
+      } else {
+        list.push({ ...CATALOG[id], provider: null, installed: false });
+      }
+    }
+    // Other injected wallets
+    for (const w of installed) {
+      if (w.id !== "okx" && w.id !== "metamask") {
+        list.push({ ...w, installed: true });
+      }
+    }
+    // If nothing at all but ethereum exists as unknown
+    if (!list.some((w) => w.installed) && window.ethereum) {
+      list.push({
+        ...CATALOG.injected,
+        provider: window.ethereum,
+        installed: true,
+      });
+    }
+    return list;
+  }
+
+  function resolveProvider(walletId) {
+    const installed = discoverProviders();
+    if (walletId) {
+      const hit = installed.find((w) => w.id === walletId);
+      if (hit) return hit;
+    }
+    // Prefer last used, then OKX, then MetaMask, then any
+    if (activeWalletId) {
+      const prev = installed.find((w) => w.id === activeWalletId);
+      if (prev) return prev;
+    }
+    return (
+      installed.find((w) => w.id === "okx") ||
+      installed.find((w) => w.id === "metamask") ||
+      installed[0] ||
+      null
+    );
+  }
+
   function getProvider() {
-    return typeof window !== "undefined" ? window.ethereum : null;
+    if (activeProvider) return activeProvider;
+    const resolved = resolveProvider(activeWalletId);
+    return resolved?.provider || null;
   }
 
   function getState() {
+    const meta = activeWalletId ? CATALOG[activeWalletId] || CATALOG.injected : null;
     return {
-      hasProvider: !!getProvider(),
+      hasProvider: listWallets().some((w) => w.installed),
       account,
       chainId,
       shortAddress: account ? shortAddr(account) : null,
       isGiwa: chainId === CHAIN.chainId,
       chain: CHAIN,
+      walletId: activeWalletId,
+      walletName: meta?.name || null,
+      walletNameKo: meta?.nameKo || null,
     };
   }
 
@@ -54,17 +196,23 @@ window.TileWallet = (function () {
   }
 
   async function ensureListeners(provider) {
-    if (provider._tileBound) return;
+    if (!provider || provider._tileBound) return;
     provider._tileBound = true;
     provider.on?.("accountsChanged", (accs) => {
+      if (provider !== activeProvider && activeProvider) return;
       account = accs?.[0] || null;
+      if (!account) {
+        // keep provider selection
+      }
       emit();
     });
     provider.on?.("chainChanged", (id) => {
+      if (provider !== activeProvider && activeProvider) return;
       chainId = parseChainId(id);
       emit();
     });
     provider.on?.("disconnect", () => {
+      if (provider !== activeProvider && activeProvider) return;
       account = null;
       chainId = null;
       emit();
@@ -108,9 +256,24 @@ window.TileWallet = (function () {
     }
   }
 
-  async function connect() {
-    const provider = getProvider();
-    if (!provider) throw new Error("NO_PROVIDER");
+  /**
+   * @param {string} [walletId] - "okx" | "metamask" | "injected"
+   */
+  async function connect(walletId) {
+    const resolved = resolveProvider(walletId);
+    if (!resolved?.provider) {
+      const cat = CATALOG[walletId] || CATALOG.okx;
+      const err = new Error("NO_PROVIDER");
+      err.download = cat.download;
+      err.walletId = walletId || null;
+      throw err;
+    }
+
+    const provider = resolved.provider;
+    activeProvider = provider;
+    activeWalletId = resolved.id;
+    localStorage.setItem(STORAGE_KEY, resolved.id);
+
     await ensureListeners(provider);
     const accounts = await provider.request({ method: "eth_requestAccounts" });
     account = accounts?.[0] || null;
@@ -171,17 +334,22 @@ window.TileWallet = (function () {
 
   function disconnect() {
     account = null;
+    // keep activeWalletId / provider preference for reconnect
     emit();
   }
 
   async function silentRestore() {
-    const provider = getProvider();
-    if (!provider) return getState();
+    const resolved = resolveProvider(activeWalletId);
+    if (!resolved?.provider) return getState();
     try {
-      await ensureListeners(provider);
-      const accounts = await provider.request({ method: "eth_accounts" });
+      activeProvider = resolved.provider;
+      activeWalletId = resolved.id;
+      await ensureListeners(resolved.provider);
+      const accounts = await resolved.provider.request({
+        method: "eth_accounts",
+      });
       account = accounts?.[0] || null;
-      await refreshChainId(provider);
+      if (account) await refreshChainId(resolved.provider);
       emit();
     } catch {
       /* ignore */
@@ -201,9 +369,12 @@ window.TileWallet = (function () {
     getBalance,
     getBalanceWei,
     getState,
+    getProvider,
+    listWallets,
     silentRestore,
     subscribe,
     shortAddr,
     CHAIN,
+    CATALOG,
   };
 })();
