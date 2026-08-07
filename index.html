@@ -11,9 +11,25 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-mesh" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
   <canvas id="tile-canvas" class="tile-canvas" aria-hidden="true"></canvas>
+
+  <div class="net-bar" id="net-bar">
+    <div class="net-bar-inner">
+      <span class="net-live"><i></i><span data-i18n="net.live">GIWA Sepolia 라이브</span></span>
+      <span class="net-item">block <strong id="net-block">—</strong></span>
+      <span class="net-item">rpc <strong id="net-latency">—</strong></span>
+      <span class="net-item">gas <strong id="net-gas">—</strong></span>
+      <button type="button" class="net-cmd" id="btn-cmd" title="⌘K">
+        <span data-i18n="net.cmd">빠른 실행</span>
+        <kbd>⌘K</kbd>
+      </button>
+    </div>
+  </div>
 
   <header class="nav">
     <a class="brand" href="#top">
@@ -33,8 +49,9 @@
 
     <nav class="nav-links">
       <a href="#flow" data-i18n="nav.flow">이용 방법</a>
-      <a href="#products" data-i18n="nav.products">상품</a>
       <a href="#app" data-i18n="nav.app">앱</a>
+      <a href="#ideas" data-i18n="nav.ideas">아이디어</a>
+      <a href="#products" data-i18n="nav.products">상품</a>
       <a href="#why" data-i18n="nav.why">왜 TILE인가</a>
     </nav>
 
@@ -55,10 +72,26 @@
     </button>
   </header>
 
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track" id="ticker-track">
+      <span>OKX Wallet</span><span>MetaMask</span><span>GIWA Sepolia 91342</span>
+      <span>TileVault on-chain</span><span>~1s blocks</span><span>OP Stack</span>
+      <span>Upbit-native concept</span><span>1-click settle</span><span>Real testnet txs</span>
+      <span>OKX Wallet</span><span>MetaMask</span><span>GIWA Sepolia 91342</span>
+      <span>TileVault on-chain</span><span>~1s blocks</span><span>OP Stack</span>
+      <span>Upbit-native concept</span><span>1-click settle</span><span>Real testnet txs</span>
+    </div>
+  </div>
+
   <main id="top">
     <!-- Hero bento -->
     <section class="hero">
-      <div class="hero-main glass">
+      <div class="hero-main glass hero-glow">
+        <div class="hero-tags">
+          <span class="tag">OP Stack</span>
+          <span class="tag tag-mint">Testnet live</span>
+          <span class="tag tag-blue">OKX · MetaMask</span>
+        </div>
         <p class="eyebrow">
           <span class="pulse"></span>
           <span data-i18n="hero.eyebrow">업비트 네이티브 · GIWA 체인 · OP 스택</span>
@@ -74,6 +107,12 @@
         <div class="hero-cta">
           <button type="button" class="btn btn-primary btn-lg" data-scroll="#app" data-i18n="hero.ctaPrimary">수익 시작</button>
           <button type="button" class="btn btn-ghost btn-lg" data-scroll="#flow" data-i18n="hero.ctaSecondary">흐름 보기</button>
+          <button type="button" class="btn btn-ghost btn-lg" id="btn-hero-cmd" data-i18n="hero.cmd">⌘K 빠른 실행</button>
+        </div>
+        <div class="trust-row">
+          <span data-i18n="hero.trust1">실거래 · GIWA Sepolia</span>
+          <span data-i18n="hero.trust2">TileVault 오픈소스</span>
+          <span data-i18n="hero.trust3">한국어 우선</span>
         </div>
       </div>
 
@@ -164,6 +203,7 @@
                 <button type="button" class="btn btn-sm btn-accent" id="btn-switch-net" data-i18n="nav.switchNet">GIWA로 전환</button>
               </div>
               <div class="wc-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-addr" data-i18n="wallet.copy">주소 복사</button>
                 <a class="btn btn-ghost btn-sm" id="link-faucet" href="https://faucet.giwa.io/" target="_blank" rel="noopener" data-i18n="app.walletFaucet">파우셋</a>
                 <a class="btn btn-ghost btn-sm" id="link-explorer" href="https://sepolia-explorer.giwa.io" target="_blank" rel="noopener" data-i18n="app.walletExplorer">익스플로러</a>
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-disconnect" data-i18n="app.walletDisconnect">연결 해제</button>
@@ -383,10 +423,55 @@
           <div class="snap-row"><span data-i18n="app.snapVaults">볼트 ETH</span><strong id="sum-vaults">—</strong></div>
           <div class="snap-row"><span data-i18n="app.snapVaultAddr">볼트 주소</span><strong id="sum-vault-addr" class="mono-sm">—</strong></div>
           <div class="snap-row highlight"><span data-i18n="app.snapNetwork">네트워크</span><strong id="sum-network">GIWA 91342</strong></div>
+          <div class="allocation" aria-hidden="true">
+            <div class="alloc-bar">
+              <i id="alloc-wallet" style="width:50%"></i>
+              <i id="alloc-vault" class="vault" style="width:50%"></i>
+            </div>
+            <div class="alloc-legend">
+              <span><i class="dot w"></i> <span data-i18n="app.snapWallet">지갑</span></span>
+              <span><i class="dot v"></i> <span data-i18n="app.snapVaults">볼트</span></span>
+            </div>
+          </div>
           <div class="activity" id="activity">
             <p class="activity-empty" data-i18n="app.activityEmpty">온체인 활동이 여기에…</p>
           </div>
         </aside>
+      </div>
+    </section>
+
+    <!-- Ideas / roadmap -->
+    <section class="section" id="ideas">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="ideas.eyebrow">빌더 아이디어</p>
+        <h2 data-i18n="ideas.title">TILE 위에 쌓을 다음 층</h2>
+        <p class="section-sub" data-i18n="ideas.sub">업비트×GIWA 해자를 제품으로 확장하는 로드맵 스케치.</p>
+      </div>
+      <div class="ideas-grid">
+        <article class="idea-card glass" style="--i:0">
+          <span class="idea-num">01</span>
+          <h3 data-i18n="ideas.i1t">KRW 페이마스터</h3>
+          <p data-i18n="ideas.i1d">업비트 잔고 → 가맹점 QR. 온체인 정산은 GIWA 스테이블로.</p>
+          <span class="idea-tag" data-i18n="ideas.soon">로드맵</span>
+        </article>
+        <article class="idea-card glass" style="--i:1">
+          <span class="idea-num">02</span>
+          <h3 data-i18n="ideas.i2t">원클릭 세금 리포트</h3>
+          <p data-i18n="ideas.i2d">볼트·렌딩 손익을 KRW로 내보내기. 한국 사용자 필수 UX.</p>
+          <span class="idea-tag" data-i18n="ideas.soon">로드맵</span>
+        </article>
+        <article class="idea-card glass" style="--i:2">
+          <span class="idea-num">03</span>
+          <h3 data-i18n="ideas.i3t">에이전트 트레이딩 가드</h3>
+          <p data-i18n="ideas.i3d">한도·화이트리스트·쿨다운. AI 에이전트가 TILE 볼트만 만지게.</p>
+          <span class="idea-tag" data-i18n="ideas.soon">로드맵</span>
+        </article>
+        <article class="idea-card glass accent" style="--i:3">
+          <span class="idea-num">04</span>
+          <h3 data-i18n="ideas.i4t">지금 가능한 것</h3>
+          <p data-i18n="ideas.i4d">OKX/MetaMask · TileVault 배포·예치·출금 · ETH 전송 · 익스플로러 증명.</p>
+          <span class="idea-tag live" data-i18n="ideas.live">라이브</span>
+        </article>
       </div>
     </section>
 
@@ -500,6 +585,14 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Mobile dock -->
+  <nav class="mobile-dock" aria-label="Quick nav">
+    <button type="button" data-scroll="#app"><span>⚡</span><small data-i18n="nav.app">앱</small></button>
+    <button type="button" id="dock-wallet"><span>◈</span><small data-i18n="nav.connect">지갑</small></button>
+    <button type="button" id="dock-cmd"><span>⌘</span><small data-i18n="net.cmd">실행</small></button>
+    <button type="button" data-scroll="#ideas"><span>✦</span><small data-i18n="nav.ideas">아이디어</small></button>
+  </nav>
+
   <!-- Wallet picker modal -->
   <div class="modal-backdrop hidden" id="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
     <div class="modal-card glass">
@@ -528,6 +621,15 @@
           <span class="wo-badge" data-wallet-status="metamask"></span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Command palette -->
+  <div class="modal-backdrop hidden" id="cmd-modal" role="dialog" aria-modal="true">
+    <div class="modal-card glass cmd-card">
+      <input type="search" id="cmd-input" class="cmd-input" autocomplete="off" spellcheck="false" data-i18n-placeholder="cmd.placeholder" placeholder="명령 검색… settle, send, vault, faucet" />
+      <ul class="cmd-list" id="cmd-list"></ul>
+      <p class="cmd-hint" data-i18n="cmd.hint">↑↓ 이동 · Enter 실행 · Esc 닫기</p>
     </div>
   </div>
 

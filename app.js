@@ -170,6 +170,19 @@
       const s = Wallet.getState();
       net.textContent = s.isGiwa ? "GIWA Sepolia ✓" : s.account ? t("err.wrongNet") : "—";
     }
+
+    // Portfolio allocation bar
+    const total = state.walletEthWei + state.vaultEthWei;
+    let wp = 50;
+    let vp = 50;
+    if (total > 0n) {
+      wp = Number((state.walletEthWei * 100n) / total);
+      vp = 100 - wp;
+    }
+    const aw = $("#alloc-wallet");
+    const av = $("#alloc-vault");
+    if (aw) aw.style.width = wp + "%";
+    if (av) av.style.width = vp + "%";
   }
 
   function applyI18n() {
@@ -181,11 +194,17 @@
     $$("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
       // skip dynamic status lines if busy/ok
-      if (el.classList.contains("panel-foot") && (el.classList.contains("busy") || el.classList.contains("ok"))) {
+      if (el.classList.contains("panel-foot") && (el.classList.contains("busy") || el.classList.contains("ok") || el.classList.contains("err"))) {
         return;
       }
       const val = t(key);
       if (typeof val === "string") el.textContent = val;
+    });
+
+    $$("[data-i18n-placeholder]").forEach((el) => {
+      const key = el.getAttribute("data-i18n-placeholder");
+      const val = t(key);
+      if (typeof val === "string") el.placeholder = val;
     });
 
     $$(".lang-btn").forEach((b) => {
@@ -583,6 +602,136 @@
     }
   });
 
+  /* ── Open app panel helper ── */
+  function openPanel(panel) {
+    $$(".rail-item").forEach((b) => {
+      b.classList.toggle("active", b.dataset.panel === panel);
+    });
+    $$(".panel").forEach((p) => p.classList.remove("active"));
+    $(`#panel-${panel}`)?.classList.add("active");
+    $("#app")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ── Command palette ── */
+  let cmdIndex = 0;
+  let cmdItems = [];
+
+  function cmdCommands() {
+    return [
+      { id: "settle", label: t("cmd.settle"), run: () => openPanel("ramp") },
+      { id: "send", label: t("cmd.send"), run: () => openPanel("bridge") },
+      { id: "earn", label: t("cmd.earn"), run: () => openPanel("earn") },
+      { id: "connect", label: t("cmd.connect"), run: () => openWalletModal() },
+      {
+        id: "faucet",
+        label: t("cmd.faucet"),
+        run: () => window.open("https://faucet.giwa.io/", "_blank"),
+      },
+      {
+        id: "explorer",
+        label: t("cmd.explorer"),
+        run: () => window.open("https://sepolia-explorer.giwa.io", "_blank"),
+      },
+      {
+        id: "docs",
+        label: t("cmd.docs"),
+        run: () => window.open("https://docs.giwa.io/", "_blank"),
+      },
+    ];
+  }
+
+  function renderCmdList(filter = "") {
+    const q = filter.trim().toLowerCase();
+    cmdItems = cmdCommands().filter(
+      (c) => !q || c.label.toLowerCase().includes(q) || c.id.includes(q)
+    );
+    cmdIndex = 0;
+    const list = $("#cmd-list");
+    if (!list) return;
+    list.innerHTML = cmdItems
+      .map(
+        (c, i) =>
+          `<li class="${i === 0 ? "active" : ""}" data-cmd-i="${i}"><span>${c.label}</span><kbd>${c.id}</kbd></li>`
+      )
+      .join("");
+  }
+
+  function openCmd() {
+    renderCmdList("");
+    $("#cmd-modal")?.classList.remove("hidden");
+    const input = $("#cmd-input");
+    if (input) {
+      input.value = "";
+      setTimeout(() => input.focus(), 30);
+    }
+  }
+
+  function closeCmd() {
+    $("#cmd-modal")?.classList.add("hidden");
+  }
+
+  function runCmd(i) {
+    const item = cmdItems[i];
+    if (!item) return;
+    closeCmd();
+    item.run();
+  }
+
+  /* ── Live network pulse (public RPC) ── */
+  async function pulseNetwork() {
+    const rpc = Wallet.CHAIN.rpcUrls[0];
+    const t0 = performance.now();
+    try {
+      const res = await fetch(rpc, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "eth_blockNumber",
+          params: [],
+        }),
+      });
+      const json = await res.json();
+      const ms = Math.round(performance.now() - t0);
+      const block = parseInt(json.result, 16);
+      const bEl = $("#net-block");
+      const lEl = $("#net-latency");
+      if (bEl) bEl.textContent = "#" + block.toLocaleString();
+      if (lEl) lEl.textContent = ms + "ms";
+    } catch {
+      const lEl = $("#net-latency");
+      if (lEl) lEl.textContent = "err";
+    }
+    try {
+      const res = await fetch(rpc, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "eth_gasPrice",
+          params: [],
+        }),
+      });
+      const json = await res.json();
+      const gwei = Number(BigInt(json.result)) / 1e9;
+      const gEl = $("#net-gas");
+      if (gEl) gEl.textContent = gwei < 0.01 ? "<0.01 gwei" : gwei.toFixed(3) + " gwei";
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function updateScrollProgress() {
+    const el = $("#scroll-progress");
+    if (!el) return;
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    const p = max > 0 ? (h.scrollTop / max) * 100 : 0;
+    el.style.width = p + "%";
+  }
+
   /* ── Nav / lang / wallet ── */
   $("#nav-burger")?.addEventListener("click", () => {
     $(".nav").classList.toggle("open");
@@ -604,6 +753,46 @@
 
   $("#btn-wallet")?.addEventListener("click", handleConnect);
   $("#btn-wallet-main")?.addEventListener("click", handleConnect);
+  $("#dock-wallet")?.addEventListener("click", handleConnect);
+  $("#btn-cmd")?.addEventListener("click", openCmd);
+  $("#btn-hero-cmd")?.addEventListener("click", openCmd);
+  $("#dock-cmd")?.addEventListener("click", openCmd);
+  $("#cmd-modal")?.addEventListener("click", (e) => {
+    if (e.target === $("#cmd-modal")) closeCmd();
+  });
+  $("#cmd-input")?.addEventListener("input", (e) => renderCmdList(e.target.value));
+  $("#cmd-list")?.addEventListener("click", (e) => {
+    const li = e.target.closest("[data-cmd-i]");
+    if (!li) return;
+    runCmd(Number(li.getAttribute("data-cmd-i")));
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if ($("#cmd-modal")?.classList.contains("hidden")) openCmd();
+      else closeCmd();
+      return;
+    }
+    if (e.key === "Escape") {
+      closeCmd();
+      closeWalletModal();
+      return;
+    }
+    if ($("#cmd-modal")?.classList.contains("hidden")) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      cmdIndex = Math.min(cmdItems.length - 1, cmdIndex + 1);
+      $$("#cmd-list li").forEach((li, i) => li.classList.toggle("active", i === cmdIndex));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      cmdIndex = Math.max(0, cmdIndex - 1);
+      $$("#cmd-list li").forEach((li, i) => li.classList.toggle("active", i === cmdIndex));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      runCmd(cmdIndex);
+    }
+  });
+
   $("#wallet-modal-close")?.addEventListener("click", closeWalletModal);
   $("#wallet-modal")?.addEventListener("click", (e) => {
     if (e.target === $("#wallet-modal")) closeWalletModal();
@@ -619,6 +808,16 @@
     updateWalletUI(Wallet.getState());
     toast(t("toast.walletDisc"));
   });
+  $("#btn-copy-addr")?.addEventListener("click", async () => {
+    const a = Wallet.getState().account;
+    if (!a) return;
+    try {
+      await navigator.clipboard.writeText(a);
+      toast(t("wallet.copied"));
+    } catch {
+      toast(a);
+    }
+  });
   $("#btn-switch-net")?.addEventListener("click", async () => {
     try {
       await Wallet.switchOrAddGiwa();
@@ -630,13 +829,11 @@
   });
 
   Wallet.subscribe((snap) => updateWalletUI(snap));
+  window.addEventListener("scroll", updateScrollProgress, { passive: true });
 
   $$(".rail-item").forEach((btn) => {
     btn.addEventListener("click", () => {
-      $$(".rail-item").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      $$(".panel").forEach((p) => p.classList.remove("active"));
-      $(`#panel-${btn.dataset.panel}`)?.classList.add("active");
+      openPanel(btn.dataset.panel);
     });
   });
 
@@ -727,6 +924,9 @@
   applyI18n();
   animateCounters();
   initCanvas();
+  updateScrollProgress();
+  pulseNetwork();
+  setInterval(pulseNetwork, 12000);
   Chain.loadArtifact().catch(() => {
     console.warn("tile-vault.json missing — deploy will fail until artifact is served");
   });
